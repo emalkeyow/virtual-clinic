@@ -2,7 +2,7 @@ from django.shortcuts import render
 from django.http import HttpResponseRedirect
 from django.db.models import Q
 
-from server.forms import AppointmentForm
+from server.forms import AppointmentForm, AppointmentUpdateForm
 from server.models import Account, Appointment, Action
 from server import views
 from server import appointment
@@ -15,6 +15,7 @@ from django.contrib.auth.decorators import login_required
 
 from server.models import Account, Appointment, ScheduleSlot
 from server.forms import WalkInAppointmentForm
+from server.booking import book_appointment, update_appointment, BookingError
 from server import views
 
 
@@ -82,41 +83,39 @@ def update_view(request):
         }
     )
     # Proceed with rest of the view
-    request.POST._mutable = True
-    if request.user.account.role == Account.ACCOUNT_PATIENT:
-        request.POST['patient'] = request.user.account.pk
-    elif request.user.account.role == Account.ACCOUNT_DOCTOR:
-        request.POST['doctor'] = request.user.account.pk
-    if request.method == 'POST':
-        form = AppointmentForm(request.POST)
+    # Only active appointments can be edited (update.html already hides the form otherwise)
+    if request.method == 'POST' and appointment.status == "Active":
+        form = AppointmentUpdateForm(request.POST)
         if form.is_valid():
-            form.assign(appointment)
-            if Appointment.objects.filter(
-                    ~Q(pk=appointment.pk),
-                    Q(status="Active"),
-                    Q(doctor=appointment.doctor) | Q(patient=appointment.patient),
-                    Q(startTime__range=(appointment.startTime, appointment.endTime)) | Q(endTime__range=(appointment.startTime,appointment.endTime))).count():
-                form.mark_error('startTime', 'This time conflicts with another appointment.')
-                form.mark_error('endTime', 'This time conflicts with another appointment.')
+            try:
+                # Saves the changes; if a new slot was chosen it is reserved and the old one freed,
+                # all in one transaction.
+                update_appointment(appointment, form)
+            except BookingError as error:
+                template_data['alert_danger'] = str(error)
+                appointment.refresh_from_db()   # drop any in-memory changes
+                # Keep what the user typed but clear the slot so a stale slot can't be resubmitted
+                data = request.POST.copy()
+                data['slot'] = ''
+                form = AppointmentUpdateForm(data)
             else:
-                appointment.save()
                 logger.log(Action.ACTION_APPOINTMENT, 'Appointment Updated', request.user.account)
                 template_data['alert_success'] = "The appointment has been updated!"
-                template_data['form'] = form
+                # Show the saved values and forget the slot that was just used
+                form = AppointmentUpdateForm(initial=AppointmentUpdateForm.initial_for(appointment))
                 if request.user.account.role == Account.ACCOUNT_PATIENT:
-                    message.send_appointment_update(request, appointment,appointment.doctor)
+                    message.send_appointment_update(request, appointment, appointment.doctor)
                 elif request.user.account.role == Account.ACCOUNT_DOCTOR:
-                    message.send_appointment_update(request, appointment,appointment.patient)
+                    message.send_appointment_update(request, appointment, appointment.patient)
                 else:
                     message.send_appointment_update(request, appointment, appointment.patient)
                     message.send_appointment_update(request, appointment, appointment.doctor)
     else:
-        form = AppointmentForm(appointment.get_populated_fields())
-    if request.user.account.role == Account.ACCOUNT_PATIENT:
-        form.disable_field('patient')
-    elif request.user.account.role == Account.ACCOUNT_DOCTOR:
-        form.disable_field('doctor')
+        form = AppointmentUpdateForm(initial=AppointmentUpdateForm.initial_for(appointment))
     template_data['form'] = form
+    # Slots this appointment can be moved to: the free slots of the same doctor
+    template_data['available_slots'] = ScheduleSlot.objects.filter(
+        doctor=appointment.doctor, is_booked=False).order_by('date', 'start_time')
     return render(request, 'virtualclinic/appointment/update.html', template_data)
 
 
@@ -186,26 +185,25 @@ def appointment_walkin_view(request):
     if request.method == 'POST':
         form = WalkInAppointmentForm(request.POST)
         if form.is_valid():
-            # Get selected patient and slot from the form
+            # Book the SELECTED patient into the selected slot. Validates the slot (exists, right
+            # doctor, still free), reserves it and saves the appointment in one transaction.
             patient_account = form.cleaned_data['patient']
-            slot_id = form.cleaned_data['slot']
-            selected_slot = get_object_or_404(ScheduleSlot, id=slot_id, is_booked=False)
-
-            # Generate appointment assigned to the SELECTED patient
-            appointment = form.generate(selected_slot, patient_account=patient_account)
-            appointment.save()
-
-            # Reserve the slot
-            selected_slot.is_booked = True
-            selected_slot.save()
-
-            request.session['alert_success'] = f"Appointment successfully scheduled for {patient_account}!"
-            return HttpResponseRedirect('/appointment/list/')
+            try:
+                book_appointment(form, form.cleaned_data['slot'], patient_account)
+            except BookingError as error:
+                template_data['alert_danger'] = str(error)
+                # Keep what the user typed but clear the slot so a stale slot can't be resubmitted
+                data = request.POST.copy()
+                data['slot'] = ''
+                form = WalkInAppointmentForm(data)
+            else:
+                request.session['alert_success'] = f"Appointment successfully scheduled for {patient_account}!"
+                return HttpResponseRedirect('/appointment/list/')
     else:
         form = WalkInAppointmentForm()
 
     template_data['form'] = form
-    template_data['available_slots'] = ScheduleSlot.objects.filter(is_booked=False).order_by('date', 'start_time')
+    template_data['available_slots'] = ScheduleSlot.objects.filter(is_booked=False).select_related('doctor__profile').order_by('date', 'start_time')
     
     # Updated template path to use your existing HTML file:
     return render(request, 'virtualclinic/create_appointment.html', template_data)

@@ -249,6 +249,10 @@ class Appointment(models.Model):
     startTime = models.DateTimeField()
     endTime = models.DateTimeField()
 
+    # The ScheduleSlot this appointment was booked from. Not unique on purpose: a cancelled
+    # appointment keeps pointing at its slot even after the slot is freed and booked again.
+    slot = models.ForeignKey('ScheduleSlot', null=True, blank=True, on_delete=models.SET_NULL, related_name='appointments')
+
     def get_populated_fields(self):
         """used to collect form data"""
         fields = {

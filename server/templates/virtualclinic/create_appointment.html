@@ -108,7 +108,8 @@
               <div><strong>{{ slot.date|date:"M d, Y" }}</strong></div>
               <div style="font-size: 0.9em; margin-top: 4px;">
                 {{ slot.start_time|time:"h:i A" }} - {{ slot.end_time|time:"h:i A" }}
-              </div>
+              </div>         
+              <div style="font-size: 0.85em; margin-top: 4px;">{{ slot.doctor }}</div>
             </div>
           {% endfor %}
         </div>
@@ -124,6 +125,7 @@
     </button>
   </form>
 </div>
+
 
 <script>
   function selectSlot(element, slotId) {

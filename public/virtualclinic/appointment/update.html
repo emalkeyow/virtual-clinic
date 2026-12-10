@@ -12,6 +12,10 @@
 {% block body %}
     {% if appointment.status == "Active" %}
         <p class="lead">Make changes to the appointment and click '{{ form_button }}' when finished.</p>
+        <p class="text-muted">
+            Patient: {{ appointment.patient }} &middot; Doctor: {{ appointment.doctor }} &middot;
+            {{ appointment.startTime|date:"M d, Y h:i A" }} &ndash; {{ appointment.endTime|date:"h:i A" }}
+        </p>
         {% include "singleform.html" %}
     {% else %}
          <p class="lead">The requested appointment is no longer active.</p>

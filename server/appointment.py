@@ -1,7 +1,9 @@
+from django.db import transaction
 from django.utils.safestring import mark_safe
 from django.utils import timezone
 
 from server.models import Account, Appointment, Action
+from server.booking import release_slot
 from server import logger
 from server import message
 from server.views import sanitize_js
@@ -66,8 +68,10 @@ def parse_appointment_cancel(request, template_data):
             elif appointment.status == "Cancelled":
                 template_data['alert_danger'] = "That appointment was already cancelled."
                 return
-            appointment.status = "Cancelled"
-            appointment.save()
+            with transaction.atomic():
+                appointment.status = "Cancelled"
+                appointment.save()
+                release_slot(appointment)   # the slot can be booked again
             logger.log(Action.ACTION_APPOINTMENT, 'Appointment cancelled', request.user.account)
             if request.user.account.role == Account.ACCOUNT_DOCTOR:
                 message.send_appointment_cancel(request, appointment, appointment.patient)

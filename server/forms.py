@@ -3,6 +3,7 @@ from datetime import date, datetime
 from django import forms
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
+from django.utils import timezone
 
 from server.models import Account, Profile, Hospital, MedicalInfo, MedicalTest, IND_STATES, Appointment, Message, Speciality, APPOINTMENT_TYPE, Symptom
 
@@ -199,8 +200,9 @@ class AppointmentForm(BasicForm):
         appointment.endTime = selected_slot.end_time
 
     def generate(self, selected_slot, patient_account):
-        combined_start = datetime.combine(selected_slot.date, selected_slot.start_time)
-        combined_end = datetime.combine(selected_slot.date, selected_slot.end_time)
+        tz = timezone.get_current_timezone()
+        combined_start = timezone.make_aware(datetime.combine(selected_slot.date, selected_slot.start_time), tz)
+        combined_end = timezone.make_aware(datetime.combine(selected_slot.date, selected_slot.end_time), tz)
 
         return Appointment(
             doctor=self.cleaned_data['doctor'],
@@ -209,8 +211,9 @@ class AppointmentForm(BasicForm):
             symptom=self.cleaned_data['symptom'],
             hospital=self.cleaned_data['hospital'],
             appointment_type=self.cleaned_data['appointment_type'],
-            startTime=combined_start.isoformat(),
-            endTime=combined_end.isoformat()
+            startTime=combined_start,
+            endTime=combined_end,
+            slot=selected_slot,
         )
     """
     This is a validator that checks if the appointment is conflicting with any other already
@@ -232,6 +235,45 @@ class WalkInAppointmentForm(AppointmentForm):
         widget=forms.Select(attrs={'class': 'form-control'})
     )
 
+class AppointmentUpdateForm(BasicForm):
+    """
+    Edit form for an existing appointment. The patient and doctor cannot be changed here.
+    The time can only be changed by choosing another ScheduleSlot of the same doctor (`slot`);
+    leaving it empty keeps the current time. See server.booking.update_appointment, which
+    frees the old slot and reserves the new one.
+    """
+    description = forms.CharField(required=True, max_length=200)
+    setup_field(description, 'Enter description here')
+
+    # Appointment.symptom is nullable, so older appointments may not have one.
+    symptom = forms.ModelChoiceField(required=False, queryset=Symptom.objects.all())
+    setup_field(symptom)
+
+    hospital = forms.ModelChoiceField(queryset=Hospital.objects.all())
+    setup_field(hospital)
+
+    appointment_type = forms.ChoiceField(choices=APPOINTMENT_TYPE)
+    setup_field(appointment_type)
+
+    
+    # Optional: id of the new ScheduleSlot to move the appointment to (empty = keep current time)
+    slot = forms.IntegerField(required=False, widget=forms.HiddenInput())
+
+    @staticmethod
+    def initial_for(appointment):
+        """Initial (unbound) values for the given Appointment."""
+        return {
+            'description': appointment.description,
+            'symptom': appointment.symptom_id,
+            'hospital': appointment.hospital_id,
+            'appointment_type': appointment.appointment_type,
+        }
+
+    def assign(self, appointment):
+        appointment.description = self.cleaned_data['description']
+        appointment.symptom = self.cleaned_data['symptom']
+        appointment.hospital = self.cleaned_data['hospital']
+        appointment.appointment_type = self.cleaned_data['appointment_type']
 
 class SpecialityForm(BasicForm):
     name = forms.CharField(label='Name of speciality',max_length=50)
