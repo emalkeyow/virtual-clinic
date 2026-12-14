@@ -63,7 +63,11 @@ def calendar_view(request):
 
 def update_view(request):
     # Authentication check
-    authentication_result = views.authentication_check(request, None, ['pk'])
+    authentication_result = views.authentication_check(
+        request,
+        [Account.ACCOUNT_PATIENT, Account.ACCOUNT_DOCTOR, Account.ACCOUNT_ADMIN],
+        ['pk']
+    )
     if authentication_result is not None:
         return authentication_result
     # Validation check. Make sure appointment exists for given pk
@@ -73,23 +77,36 @@ def update_view(request):
     except Exception:
         request.session['alert_danger'] = "The requested appointment does not exist."
         return HttpResponseRedirect('/error/denied/')
+    # Permission check: patients and doctors can only open their own appointments, admins any
+    account = request.user.account
+    if (account.role == Account.ACCOUNT_PATIENT and appointment.patient != account) or \
+            (account.role == Account.ACCOUNT_DOCTOR and appointment.doctor != account):
+        request.session['alert_danger'] = "You don't have permission to view that page."
+        return HttpResponseRedirect('/error/denied/')
+    # Doctors and admins can mark an active appointment as completed or cancelled, and reopen a
+    # cancelled one. Patients can only edit active appointments. Completed appointments are final.
+    can_set_status = account.role in [Account.ACCOUNT_DOCTOR, Account.ACCOUNT_ADMIN]
+    can_edit = appointment.status == "Active" or (can_set_status and appointment.status == "Cancelled")
     # Get template data from session
     template_data = views.parse_session(
         request,
         {
             'form_button': "Update Appointment",
             'form_action': "?pk="+pk,
-            'appointment': appointment
+            'appointment': appointment,
+            'can_edit': can_edit,
+            'can_set_status': can_set_status,
         }
     )
     # Proceed with rest of the view
-    # Only active appointments can be edited (update.html already hides the form otherwise)
-    if request.method == 'POST' and appointment.status == "Active":
-        form = AppointmentUpdateForm(request.POST)
+    if request.method == 'POST' and can_edit:
+        form = AppointmentUpdateForm(request.POST, can_set_status=can_set_status,
+                                     current_status=appointment.status)
         if form.is_valid():
+            old_status = appointment.status
             try:
                 # Saves the changes; if a new slot was chosen it is reserved and the old one freed,
-                # all in one transaction.
+                # and a status change books or frees the slot. All in one transaction.
                 update_appointment(appointment, form)
             except BookingError as error:
                 template_data['alert_danger'] = str(error)
@@ -97,27 +114,42 @@ def update_view(request):
                 # Keep what the user typed but clear the slot so a stale slot can't be resubmitted
                 data = request.POST.copy()
                 data['slot'] = ''
-                form = AppointmentUpdateForm(data)
+                form = AppointmentUpdateForm(data, can_set_status=can_set_status,
+                                             current_status=appointment.status)
             else:
-                logger.log(Action.ACTION_APPOINTMENT, 'Appointment Updated', request.user.account)
+                newly_cancelled = appointment.status == "Cancelled" and old_status != "Cancelled"
+                if newly_cancelled:
+                    logger.log(Action.ACTION_APPOINTMENT, 'Appointment cancelled', account)
+                elif appointment.status == "Completed" and old_status != "Completed":
+                    logger.log(Action.ACTION_APPOINTMENT, 'Appointment completed', account)   # shows in View Activity
+                elif appointment.status == "Active" and old_status != "Active":
+                    logger.log(Action.ACTION_APPOINTMENT, 'Appointment reopened', account)
+                else:
+                    logger.log(Action.ACTION_APPOINTMENT, 'Appointment Updated', account)
                 template_data['alert_success'] = "The appointment has been updated!"
                 # Show the saved values and forget the slot that was just used
-                form = AppointmentUpdateForm(initial=AppointmentUpdateForm.initial_for(appointment))
-                if request.user.account.role == Account.ACCOUNT_PATIENT:
-                    message.send_appointment_update(request, appointment, appointment.doctor)
-                elif request.user.account.role == Account.ACCOUNT_DOCTOR:
-                    message.send_appointment_update(request, appointment, appointment.patient)
+                form = AppointmentUpdateForm(initial=AppointmentUpdateForm.initial_for(appointment),
+                                             can_set_status=can_set_status,
+                                             current_status=appointment.status)
+                send = message.send_appointment_cancel if newly_cancelled else message.send_appointment_update
+                if account.role == Account.ACCOUNT_PATIENT:
+                    send(request, appointment, appointment.doctor)
+                elif account.role == Account.ACCOUNT_DOCTOR:
+                    send(request, appointment, appointment.patient)
                 else:
-                    message.send_appointment_update(request, appointment, appointment.patient)
-                    message.send_appointment_update(request, appointment, appointment.doctor)
+                    send(request, appointment, appointment.patient)
+                    send(request, appointment, appointment.doctor)
     else:
-        form = AppointmentUpdateForm(initial=AppointmentUpdateForm.initial_for(appointment))
+        form = AppointmentUpdateForm(initial=AppointmentUpdateForm.initial_for(appointment),
+                                     can_set_status=can_set_status,
+                                     current_status=appointment.status)
     template_data['form'] = form
+    # The status may just have changed (e.g. completed), so work out again whether the form is still shown
+    template_data['can_edit'] = appointment.status == "Active" or (can_set_status and appointment.status == "Cancelled")
     # Slots this appointment can be moved to: the free slots of the same doctor
     template_data['available_slots'] = ScheduleSlot.objects.filter(
         doctor=appointment.doctor, is_booked=False).order_by('date', 'start_time')
     return render(request, 'virtualclinic/appointment/update.html', template_data)
-
 
 def create_view(request):
     # Authentication check

@@ -14,30 +14,34 @@
 {% endblock %}
 {% block body %}
     <div role="tabpanel">
-        <ul class="nav nav-tabs" role="tablist">
-            <li role="presentation" class="active"><a href="#appointments-active" id="appointments-active" role="tab" data-toggle="tab">Active Appointments</a></li>
-            <li role="presentation" class="active"><a href="#appointments-cancelled" id="appointments-cancelled" role="tab" data-toggle="tab">Cancelled Appointments</a></li>
+        <ul class="nav nav-tabs" role="tablist" id="status-tabs">
+            <li role="presentation" class="active"><a href="#" data-status="Active">Active Appointments</a></li>
+            <li role="presentation"><a href="#" data-status="Completed">Completed Appointments</a></li>
+            <li role="presentation"><a href="#" data-status="Cancelled">Cancelled Appointments</a></li>
+            <li role="presentation"><a href="#" data-status="">All</a></li>
         </ul>
         <div class="tab-content">
             <div role="tabpanel" class="tab-pane active">
                 <br>
                 <table id="datatable" class="table table-hover table-striped table-bordered">
                     <thead>
-                        <th>
-                            {% if user.account.role != 20 %}
-                                Doctor
-                            {% endif %}
-                            {% if user.account.role != 10 %}
-                                Patient
-                            {% endif %}
-                        </th>
-                        <th>Description</th>
-                        <th>Hospital</th>
-                        <th>Start Time</th>
-                        <th>End Time</th>
-                        <th>Status</th>
-                        <th data-defaultsort='disabled'>Options</th>
-                        <th>Type</th>
+                        <tr>
+                            <th>
+                                {% if user.account.role != 20 %}
+                                    Doctor
+                                {% endif %}
+                                {% if user.account.role != 10 %}
+                                    Patient
+                                {% endif %}
+                            </th>
+                            <th>Description</th>
+                            <th>Hospital</th>
+                            <th>Start Time</th>
+                            <th>End Time</th>
+                            <th>Status</th>
+                            <th data-defaultsort='disabled'>Options</th>
+                            <th>Type</th>
+                        </tr>
                     </thead>
                     <tbody>
                         {% for appointment in query %}
@@ -59,16 +63,11 @@
                                     {% if appointment.status == "Active" %}
                                         <a class="btn btn-warning btn-sm" href="/appointment/update/?pk={{ appointment.pk }}" role="button">Update</a>
                                         {% if not user.account.role == 0 %}
-                                            <script type="text/javascript">
-                                                function proxy{{ appointment.pk }}() {
-                                                    configureModal(
-                                                            {{ appointment.pk }},
-                                                            '{{ appointment.startTime }}',
-                                                            '{{ appointment.hospital.name|sanitizeJS }}'
-                                                        )
-                                                };
-                                            </script>
-                                            <button onclick="proxy{{ appointment.pk }}()" type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#confirm-modal">Cancel</button>
+                                            <button onclick="configureModal({{ appointment.pk }}, '{{ appointment.startTime }}', '{{ appointment.hospital.name|sanitizeJS }}')" type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#confirm-modal">Cancel</button>
+                                        {% endif %}
+                                    {% elif appointment.status == "Cancelled" %}
+                                        {% if user.account.role == 20 or user.account.role == 30 %}
+                                            <a class="btn btn-warning btn-sm" href="/appointment/update/?pk={{ appointment.pk }}" role="button">Reopen</a>
                                         {% endif %}
                                     {% endif %}
                                 </td>
@@ -82,45 +81,29 @@
     </div>
     {% include "virtualclinic/appointment/appointment_modal.html" %}
     <script type="text/javascript">
-        var virtualclinic = {};
-        virtualclinic.active = [];
-        virtualclinic.cancelled = [];
         function configureModal(pk, start, hospital) {
             document.getElementById('confirm-modal-body').innerHTML = 'Are you sure you want to cancel your appointment on '.concat(start, ' at ', hospital, '?');
             document.getElementById('confirm-modal-hidden').value = pk;
         }
-        function displayActive() {
-            var table = $('#datatable').DataTable();
-            table.rows().remove();
-            table.rows.add(virtualclinic.active).draw();
-        }
-        function displayCancelled() {
-            var table = $('#datatable').DataTable();
-            table.rows().remove();
-            table.rows.add(virtualclinic.cancelled).draw();
-        }
         $(document).ready(function() {
-            $('#datatable').DataTable({
+            var table = $('#datatable').DataTable({
                 "columnDefs": [
                     { "orderable": false, "targets": 6 },
                     { "searchable": false, "targets": 6 }
                 ]
             });
-            $('#datatable').DataTable().rows().every( function () {
-                if(this.data()[5] == "Active" || this.data()[5] == "Active") {
-                    virtualclinic.active.push(this.data());
-                } else if(this.data()[5] == "Cancelled") {
-                    virtualclinic.cancelled.push(this.data());
-                }
-                console.log("PARSE")
+            // Show only the appointments with the given status ('' shows all). The Status column is
+            // column 5, because the first column holds the doctor or the patient.
+            function showStatus(status) {
+                table.column(5).search(status ? '^' + status + '$' : '', true, false).draw();
+            }
+            $('#status-tabs a').click(function (e) {
+                e.preventDefault();
+                $('#status-tabs li').removeClass('active');
+                $(this).parent().addClass('active');
+                showStatus($(this).data('status'));
             });
-            $('#appointments-active').click(function (e) {
-                  displayActive();
-            });
-            $('#appointments-cancelled').click(function (e) {
-                  displayCancelled();
-            });
-            displayActive();
+            showStatus('Active');
         });
     </script>
 {% endblock %}

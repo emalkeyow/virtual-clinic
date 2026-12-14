@@ -5,7 +5,8 @@ from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.utils import timezone
 
-from server.models import Account, Profile, Hospital, MedicalInfo, MedicalTest, IND_STATES, Appointment, Message, Speciality, APPOINTMENT_TYPE, Symptom
+from server.models import Account, Profile, Hospital, MedicalInfo, MedicalTest, IND_STATES, Appointment, Message, Speciality, APPOINTMENT_TYPE, Symptom, ScheduleSlot
+
 
 
 def validate_username_available(username):
@@ -255,9 +256,24 @@ class AppointmentUpdateForm(BasicForm):
     appointment_type = forms.ChoiceField(choices=APPOINTMENT_TYPE)
     setup_field(appointment_type)
 
-    
+    # Only doctors and admins get this field (see __init__): they mark a session as done,
+    # cancel it, or reopen it.
+    status = forms.ChoiceField(choices=(("Active", "Active"), ("Completed", "Completed"), ("Cancelled", "Cancelled")),
+                               required=False)
+    setup_field(status)
+
     # Optional: id of the new ScheduleSlot to move the appointment to (empty = keep current time)
     slot = forms.IntegerField(required=False, widget=forms.HiddenInput())
+
+    def __init__(self, *args, **kwargs):
+        self.can_set_status = kwargs.pop('can_set_status', False)
+        current_status = kwargs.pop('current_status', None)
+        super(AppointmentUpdateForm, self).__init__(*args, **kwargs)
+        if not self.can_set_status:
+            del self.fields['status']
+        elif current_status == "Cancelled":
+            # A cancelled appointment can only stay cancelled or be reopened
+            self.fields['status'].choices = (("Active", "Active"), ("Cancelled", "Cancelled"))
 
     @staticmethod
     def initial_for(appointment):
@@ -267,6 +283,7 @@ class AppointmentUpdateForm(BasicForm):
             'symptom': appointment.symptom_id,
             'hospital': appointment.hospital_id,
             'appointment_type': appointment.appointment_type,
+            'status': appointment.status,
         }
 
     def assign(self, appointment):
@@ -525,4 +542,64 @@ class StatisticsForm(BasicForm):
     def assign(self,statistics):
         statistics.startTime = self.cleaned_data['startDate']
         statistics.endTime = self.cleaned_data['endDate']
+
+
+class ScheduleSlotForm(BasicForm):
+    """
+    Creates a bookable time slot. A doctor always creates slots for themselves (the doctor field
+    is removed); an admin picks which doctor the slot is for.
+    """
+    doctor = forms.ModelChoiceField(
+        queryset=Account.objects.filter(role=Account.ACCOUNT_DOCTOR, archive=False),
+        required=True)
+    setup_field(doctor)
+
+    date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                           input_formats=['%Y-%m-%d'])
+    setup_field(date)
+
+    start_time = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                                 input_formats=['%H:%M', '%H:%M:%S'])
+    setup_field(start_time)
+
+    end_time = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                               input_formats=['%H:%M', '%H:%M:%S'])
+    setup_field(end_time)
+
+    def __init__(self, *args, **kwargs):
+        self.account = kwargs.pop('account')
+        super(ScheduleSlotForm, self).__init__(*args, **kwargs)
+        if self.account.role != Account.ACCOUNT_ADMIN:
+            del self.fields['doctor']
+
+    def clean(self):
+        cleaned_data = super(ScheduleSlotForm, self).clean()
+        slot_date = cleaned_data.get('date')
+        start = cleaned_data.get('start_time')
+        end = cleaned_data.get('end_time')
+        doctor = cleaned_data.get('doctor') if self.account.role == Account.ACCOUNT_ADMIN else self.account
+        if not (slot_date and start and end):
+            return cleaned_data
+
+        if end <= start:
+            self.add_error('end_time', 'The end time must come after the start time')
+            return cleaned_data
+
+        tz = timezone.get_current_timezone()
+        if timezone.make_aware(datetime.combine(slot_date, end), tz) <= timezone.now():
+            self.add_error('date', 'This time has already passed. Please choose a future date and time')
+            return cleaned_data
+
+        if doctor is not None:
+            clash = ScheduleSlot.objects.filter(doctor=doctor, date=slot_date,
+                                                start_time__lt=end, end_time__gt=start)
+            if clash.exists():
+                self.add_error('start_time', 'This overlaps another time slot of the same doctor on that day')
+        return cleaned_data
+
+    def save(self):
+        doctor = self.cleaned_data['doctor'] if self.account.role == Account.ACCOUNT_ADMIN else self.account
+        return ScheduleSlot.objects.create(doctor=doctor, date=self.cleaned_data['date'],
+                                           start_time=self.cleaned_data['start_time'],
+                                           end_time=self.cleaned_data['end_time'])
 

@@ -4,11 +4,12 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseRedirect, JsonResponse
 
-from server.forms import LoginForm, AccountRegisterForm, AppointmentForm
+from server.forms import LoginForm, AccountRegisterForm, AppointmentForm, WalkInAppointmentForm, ScheduleSlotForm
 from server.models import Account, Action, Appointment, ScheduleSlot
 from server import views
 from server import logger
 from server.booking import book_appointment, BookingError
+from server.views_schedule import managed_slots
 from django.db.models import Q
 
 
@@ -158,54 +159,68 @@ def error_denied_view(request):
     return render(request, 'virtualclinic/error/denied.html', template_data)
 
 @login_required
-@login_required
 def appointment_create_view(request):
+    # Only patients (book for themselves) and doctors/admins (book for a chosen patient)
+    authentication_result = views.authentication_check(
+        request, [Account.ACCOUNT_PATIENT, Account.ACCOUNT_DOCTOR, Account.ACCOUNT_ADMIN])
+    if authentication_result is not None:
+        return authentication_result
+
+    account = request.user.account
+    is_staff = account.role in [Account.ACCOUNT_DOCTOR, Account.ACCOUNT_ADMIN]
+    # Staff use the form that also has the "patient" field; patients book for themselves
+    form_class = WalkInAppointmentForm if is_staff else AppointmentForm
+
+    # Get template data from session
     template_data = views.parse_session(request, {'form_button': "Create Appointment"})
-    template_data['doctors'] = Account.objects.filter(role=Account.ACCOUNT_DOCTOR)
-    
-    if request.method == 'POST':
-        form = AppointmentForm(request.POST)
+
+    # Doctors and admins also manage the schedule (add time slots) on this page
+    slot_form = ScheduleSlotForm(account=account, prefix='newslot') if is_staff else None
+
+    def fresh_form():
+        initial = {}
+        if account.role == Account.ACCOUNT_DOCTOR:
+            initial['doctor'] = account.pk
+        return form_class(initial=initial)
+
+    if request.method == 'POST' and is_staff and request.POST.get('action') == 'add_slot':
+        # The "Add Time Slot" form on this page
+        slot_form = ScheduleSlotForm(request.POST, account=account, prefix='newslot')
+        if slot_form.is_valid():
+            slot = slot_form.save()
+            logger.log(Action.ACTION_APPOINTMENT, 'Schedule slot created: {0}'.format(slot)[:100], account)
+            request.session['alert_success'] = "Time slot added successfully!"
+            return HttpResponseRedirect('/appointment/create/')
+        form = fresh_form()
+    elif request.method == 'POST':
+        form = form_class(request.POST)
         if form.is_valid():
+            patient_account = form.cleaned_data['patient'] if is_staff else account
             try:
                 # Validates the slot (exists, right doctor, still free), reserves it and saves
                 # the appointment in one transaction.
-                book_appointment(form, form.cleaned_data['slot'], request.user.account)
+                book_appointment(form, form.cleaned_data['slot'], patient_account)
             except BookingError as error:
                 template_data['alert_danger'] = str(error)
                 # Keep what the user typed but clear the slot so a stale slot can't be resubmitted
                 data = request.POST.copy()
                 data['slot'] = ''
-                form = AppointmentForm(data)
+                form = form_class(data)
             else:
+                if is_staff:
+                    request.session['alert_success'] = "Appointment successfully scheduled for {0}!".format(patient_account)
+                    return HttpResponseRedirect('/appointment/list/')
                 request.session['alert_success'] = "Appointment successfully booked!"
                 return HttpResponseRedirect('/profile/')
     else:
-        form = AppointmentForm()
+        form = fresh_form()
 
     template_data['form'] = form
     template_data['available_slots'] = ScheduleSlot.objects.filter(is_booked=False).select_related('doctor__profile').order_by('date', 'start_time')
+    if is_staff:
+        template_data['slot_form'] = slot_form
+        template_data['managed_slots'] = managed_slots(account)
     return render(request, 'virtualclinic/create_appointment.html', template_data)
-
-
-@login_required
-def profile_view(request):
-    # Get template data from session
-    template_data = views.parse_session(request)
-    
-    # Get current logged-in user's Account model
-    user_account = request.user.account
-
-    # Filter appointments based on user role
-    if user_account.role == Account.ACCOUNT_DOCTOR:
-        appointments = Appointment.objects.filter(doctor=user_account)
-    elif user_account.role == Account.ACCOUNT_PATIENT:
-        appointments = Appointment.objects.filter(patient=user_account)
-    else:
-        # Admins or other roles can view all appointments
-        appointments = Appointment.objects.all()
-
-    template_data['appointments'] = appointments
-    return render(request, 'public/profile.html', template_data)
 
 @login_required
 def calendar_events_view(request):

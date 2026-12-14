@@ -84,10 +84,13 @@
       {{ form.doctor }}
     </div>
 
-    <!-- <div class="form-group">
+        {% if form.patient %}
+    <div class="form-group">
       <label for="{{ form.patient.id_for_label }}">Patient</label>
       {{ form.patient }}
-    </div> -->
+      {% for error in form.patient.errors %}<p class="text-danger">{{ error }}</p>{% endfor %}
+    </div>
+    {% endif %}
 
     <div class="form-group">
       <label for="{{ form.appointment_type.id_for_label }}">Appointment Type</label>
@@ -104,7 +107,7 @@
       {% if available_slots %}
         <div class="slots-grid">
           {% for slot in available_slots %}
-            <div class="slot-btn" onclick="selectSlot(this, '{{ slot.id }}')">
+              <div class="slot-btn" data-doctor="{{ slot.doctor_id }}" onclick="selectSlot(this, '{{ slot.id }}')"> 
               <div><strong>{{ slot.date|date:"M d, Y" }}</strong></div>
               <div style="font-size: 0.9em; margin-top: 4px;">
                 {{ slot.start_time|time:"h:i A" }} - {{ slot.end_time|time:"h:i A" }}
@@ -113,6 +116,9 @@
             </div>
           {% endfor %}
         </div>
+        <p id="no-doctor-slots" style="display: none; color: #dc2626; margin-top: 10px;">
+          This doctor has no free time slots. Please choose another doctor.
+        </p>
       {% else %}
         <p style="color: #dc2626; margin-top: 10px;">
           No unbooked slots currently available. Please check back later.
@@ -126,6 +132,89 @@
   </form>
 </div>
 
+{% if slot_form %}
+<!-- Manage Schedule: only doctors and admins get slot_form. These are separate forms, not inside the booking form. -->
+<div class="container" style="max-width: 900px; margin: 10px auto 40px auto;">
+  <hr>
+  <h3>Manage Schedule</h3>
+
+  <form method="POST" action="/appointment/create/" class="form-inline" style="margin-bottom: 10px;">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="add_slot">
+    {% if slot_form.doctor %}
+      <div class="form-group {% if slot_form.doctor.errors %}has-error{% endif %}">
+        <label for="{{ slot_form.doctor.id_for_label }}">Doctor</label>
+        {{ slot_form.doctor }}
+      </div>
+    {% endif %}
+    <div class="form-group {% if slot_form.date.errors %}has-error{% endif %}">
+      <label for="{{ slot_form.date.id_for_label }}">Date</label>
+      {{ slot_form.date }}
+    </div>
+    <div class="form-group {% if slot_form.start_time.errors %}has-error{% endif %}">
+      <label for="{{ slot_form.start_time.id_for_label }}">Start</label>
+      {{ slot_form.start_time }}
+    </div>
+    <div class="form-group {% if slot_form.end_time.errors %}has-error{% endif %}">
+      <label for="{{ slot_form.end_time.id_for_label }}">End</label>
+      {{ slot_form.end_time }}
+    </div>
+    <button type="submit" class="btn btn-success">Add Time Slot</button>
+  </form>
+  {% for field in slot_form %}
+    {% for error in field.errors %}
+      <p class="text-danger">{{ field.label }}: {{ error }}</p>
+    {% endfor %}
+  {% endfor %}
+  {% for error in slot_form.non_field_errors %}
+    <p class="text-danger">{{ error }}</p>
+  {% endfor %}
+
+  <table class="table table-hover table-striped table-bordered">
+    <thead>
+      <tr>
+        {% if user.account.role == 30 %}<th>Doctor</th>{% endif %}
+        <th>Date</th>
+        <th>Start</th>
+        <th>End</th>
+        <th>Status</th>
+        <th>Options</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for slot in managed_slots %}
+        <tr>
+          {% if user.account.role == 30 %}<td>{{ slot.doctor.profile }}</td>{% endif %}
+          <td>{{ slot.date|date:"M d, Y" }}</td>
+          <td>{{ slot.start_time|time:"h:i A" }}</td>
+          <td>{{ slot.end_time|time:"h:i A" }}</td>
+          <td>
+            {% if slot.active_patient %}
+              Booked by {{ slot.active_patient.profile }}
+            {% else %}
+              Free
+            {% endif %}
+          </td>
+          <td>
+            {% if slot.active_patient %}
+              <span class="text-muted">Cancel the appointment to delete</span>
+            {% else %}
+              <form method="POST" action="/schedule/delete/" style="display:inline;"
+                    onsubmit="return confirm('Delete this time slot?');">
+                {% csrf_token %}
+                <input type="hidden" name="pk" value="{{ slot.pk }}">
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="6" class="text-center">No time slots yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
 
 <script>
   function selectSlot(element, slotId) {
@@ -133,6 +222,29 @@
     element.classList.add('selected');
     document.getElementById('id_slot').value = slotId;
   }
+  
+  // Show only the free slots of the doctor chosen in the form (all slots if none is chosen)
+  function filterSlotsByDoctor() {
+    const doctorSelect = document.getElementById('id_doctor');
+    const slotInput = document.getElementById('id_slot');
+    const doctorId = doctorSelect ? doctorSelect.value : '';
+    let visible = 0;
+    document.querySelectorAll('.slot-btn').forEach(btn => {
+      const show = !doctorId || btn.getAttribute('data-doctor') === doctorId;
+      btn.style.display = show ? '' : 'none';
+      if (show) { visible++; }
+      else if (btn.classList.contains('selected')) {
+        btn.classList.remove('selected');
+        if (slotInput) { slotInput.value = ''; }
+      }
+    });
+    const message = document.getElementById('no-doctor-slots');
+    if (message) { message.style.display = (visible === 0 && doctorId) ? 'block' : 'none'; }
+  }
+
+  const doctorField = document.getElementById('id_doctor');
+  if (doctorField) { doctorField.addEventListener('change', filterSlotsByDoctor); }
+  filterSlotsByDoctor();
 
   document.getElementById('appointment-form').onsubmit = function(e) {
     const slotInput = document.getElementById('id_slot');

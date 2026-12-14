@@ -68,6 +68,9 @@ def parse_appointment_cancel(request, template_data):
             elif appointment.status == "Cancelled":
                 template_data['alert_danger'] = "That appointment was already cancelled."
                 return
+            elif appointment.status == "Completed":
+                template_data['alert_danger'] = "A completed appointment cannot be cancelled."
+                return
             with transaction.atomic():
                 appointment.status = "Cancelled"
                 appointment.save()

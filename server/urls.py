@@ -11,6 +11,7 @@ from server import views_prescription
 from server import views_medtest
 from server import views_medicalinfo
 from server import views_appointment
+from server import views_schedule
 from server import views_admin
 from server import views_message
 from server import views_api
@@ -56,6 +57,7 @@ urlpatterns = [
     re_path(r'^appointment/create/$', views_home.appointment_create_view, name='appointment/create'),
     re_path(r'^api/appointments/all/$', views_api.appointment_views, name='api/appointment/all'),
     re_path(r'^appointment/walkin/$', views_appointment.appointment_walkin_view, name='appointment/walkin'),
+    re_path(r'^schedule/delete/$', views_schedule.delete_view, name='schedule/delete'),
     
 
     re_path(r'^profile/$', views_profile.profile_view, name='profile'),
