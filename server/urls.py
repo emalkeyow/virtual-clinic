@@ -7,15 +7,11 @@ from django.urls import path, include
 from server import views
 from server import views_home
 from server import views_profile
-from server import views_prescription
-from server import views_medtest
 from server import views_medicalinfo
 from server import views_appointment
 from server import views_schedule
 from server import views_admin
-from server import views_message
 from server import views_api
-from .views import GeneratePdf
 
 app_name = 'server'
 
@@ -48,8 +44,6 @@ urlpatterns = [
 
     path('admin/', admin.site.urls),
 
-    re_path(r'^message/list/$', views_message.list_view, name='message/list'),
-    re_path(r'^message/new/$', views_message.new_view, name='message/new'),
 
     re_path(r'^appointment/list/$', views_appointment.list_view, name='appointment/list'),
     re_path(r'^appointment/calendar/$', views_appointment.calendar_view, name='appointment/calendar'),
@@ -64,18 +58,10 @@ urlpatterns = [
     re_path(r'^profile/update/$', views_profile.update_view, name='profile/update'),
     re_path(r'^profile/password/$', views_profile.password_view, name='profile/password'),
 
-    re_path(r'^medtest/upload/$', views_medtest.create_view, name='medtest/upload'),
-    re_path(r'^medtest/list/$', views_medtest.list_view, name='medtest/list'),
-    re_path(r'^medtest/display/$', views_medtest.display_view, name='medtest/display'),
-    re_path(r'^medtest/update/$', views_medtest.update_view, name='medtest/update'),
 
-    re_path(r'^prescription/create/$', views_prescription.create_view, name='prescription/create'),
-    re_path(r'^prescription/list/$', views_prescription.list_view, name='prescription/list'),
-    re_path(r'^prescription/update/$', views_prescription.update_view, name='prescription/update'),
 
     re_path(r'^medicalinfo/list/$', views_medicalinfo.list_view, name='medicalinfo/list'),
     re_path(r'^medicalinfo/update/$', views_medicalinfo.update_view, name='medicalinfo/update'),
     re_path(r'^medicalinfo/patient/$', views_medicalinfo.update_view, name='medicalinfo/patient'),
 
-    re_path(r'^pdf/$', GeneratePdf.as_view()),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

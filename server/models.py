@@ -131,11 +131,11 @@ class Account(models.Model):
         (ACCOUNT_LAB, "Lab"),
         (ACCOUNT_CHEMIST, "Chemist"),
     )
+    # Roles an admin can create. ACCOUNT_LAB / ACCOUNT_CHEMIST are kept above only so old rows
+    # in the database still load; they can no longer be created or used.
     EMPLOYEE_TYPES = (
         (ACCOUNT_DOCTOR, "Doctor"),
         (ACCOUNT_ADMIN, "Admin"),
-        (ACCOUNT_LAB, "Lab"),
-        (ACCOUNT_CHEMIST, "Chemist"),
     )
 
     @staticmethod

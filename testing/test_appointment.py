@@ -100,7 +100,7 @@ class TestAppointmentUpdate(TestCase):
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
     def test_patient_can_update_fields_and_doctor_is_notified(self):
-        from server.models import Appointment, Message
+        from server.models import Appointment, Notification
         self.client.force_login(self.patient_user)
         response = self.client.post(self.url, self._post_data())
         self.assertEqual(response.status_code, 200)
@@ -113,14 +113,14 @@ class TestAppointmentUpdate(TestCase):
         self.assertEqual(appointment.doctor, self.doctor_user.account)
         self.assertEqual(appointment.startTime, self.start)
         self.assertEqual(appointment.endTime, self.end)
-        self.assertEqual(Message.objects.filter(target=self.doctor_user.account).count(), 1)
+        self.assertEqual(Notification.objects.filter(account=self.doctor_user.account).count(), 1)
 
     def test_doctor_can_update_fields_and_patient_is_notified(self):
-        from server.models import Message
+        from server.models import Notification
         self.client.force_login(self.doctor_user)
         response = self.client.post(self.url, self._post_data())
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(Message.objects.filter(target=self.patient_user.account).count(), 1)
+        self.assertEqual(Notification.objects.filter(account=self.patient_user.account).count(), 1)
 
     def test_invalid_post_does_not_save(self):
         from server.models import Appointment

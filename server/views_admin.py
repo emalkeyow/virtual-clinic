@@ -9,7 +9,7 @@ from django.http import HttpResponseRedirect, HttpResponse
 from django.db.utils import IntegrityError
 
 from server.forms import SpecialityForm, SymptomForm, EmployeeRegistrationForm, ImportForm, ExportForm, HospitalForm, StatisticsForm
-from server.models import Speciality, Account, Action, Hospital, Location, Statistics, Symptom, Profile, Appointment, Message, Prescription, MedicalInfo, MedicalTest
+from server.models import Speciality, Account, Action, Hospital, Location, Statistics, Symptom, Profile, Appointment, MedicalInfo
 from server import logger
 from server import views
 
@@ -129,7 +129,9 @@ def users_view(request):
         pk = request.POST['pk']
         role = request.POST['role']
         account = Account.objects.get(pk=pk)
-        if account is not None:
+        if role not in (str(Account.ACCOUNT_PATIENT), str(Account.ACCOUNT_DOCTOR), str(Account.ACCOUNT_ADMIN)):
+            template_data['alert_danger'] = "Invalid role."
+        elif account is not None:
             account.role = role
             account.save()
             logger.log(Action.ACTION_ADMIN, 'Admin modified ' + account.user.username + "'s role", request.user.account)
@@ -323,7 +325,6 @@ def statistic_view(request):
             template_data['total_logins'] = Action.objects.filter(description__icontains="Account login",timePerformed__range = (statistics.startDate, statistics.endDate) ).count()
             template_data['total_logouts'] = Action.objects.filter(description__icontains="Account logout",timePerformed__range = (statistics.startDate, statistics.endDate)).count()
             template_data['total_appointments'] = Action.objects.filter(description__icontains="Appointment created",timePerformed__range = (statistics.startDate, statistics.endDate)).count()
-            template_data['total_med_tests'] = Action.objects.filter(description__icontains="Medical Test created",timePerformed__range = (statistics.startDate, statistics.endDate)).count()
             template_data['total_registered'] = Action.objects.filter(description__icontains="registered",timePerformed__range = (statistics.startDate, statistics.endDate)).count()
 
     else:
@@ -340,7 +341,6 @@ def statistic_view(request):
         template_data['total_logins'] = 0
         template_data['total_logouts'] = 0
         template_data['total_appointments'] = 0
-        template_data['total_med_tests'] = 0
         template_data['total_registered'] = 0
     template_data['form'] =form
 
@@ -416,21 +416,14 @@ def handle_user_csv(f):
                         username, 'password', f_name, l_name,
                         Account.ACCOUNT_ADMIN,
                     )
-                elif role == "lab":
-                    views.register_user(
-                        username, 'password', f_name, l_name,
-                        Account.ACCOUNT_LAB,
-                    )
-                elif role == "chemist":
-                    views.register_user(
-                            username, 'password', f_name, l_name,
-                            Account.ACCOUNT_CHEMIST,
-                        )
-                else:
+                elif role == "patient":
                     views.register_user(
                         username, 'password', f_name, l_name,
                         Account.ACCOUNT_PATIENT,
                     )
+                else:
+                    fail+=1
+                    continue
                 success+=1
             except (IntegrityError, ValueError):
                 fail+=1
@@ -582,23 +575,8 @@ def backup_data(request):
     out.write(data)
     out.close()
     
-    data = serializers.serialize("json", Message.objects.all())
-    out = open("backups/message.json", "w")
-    out.write(data)
-    out.close()
-
-    data = serializers.serialize("json", Prescription.objects.all())
-    out = open("backups/prescription.json", "w")
-    out.write(data)
-    out.close()
-
     data = serializers.serialize("json", MedicalInfo.objects.all())
     out = open("backups/medical_info.json", "w")
-    out.write(data)
-    out.close()
-
-    data = serializers.serialize("json", MedicalTest.objects.all())
-    out = open("backups/medical_test.json", "w")
     out.write(data)
     out.close()
 

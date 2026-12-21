@@ -31,8 +31,6 @@
                                     <option value="10" {% if account.role == 10 %}selected="selected"{% endif %}>Patient</option>
                                     <option value="20" {% if account.role == 20 %}selected="selected"{% endif %}>Doctor</option>
                                     <option value="30" {% if account.role == 30 %}selected="selected"{% endif %}>Admin</option>
-                                    <option value="40" {% if account.role == 40 %}selected="selected"{% endif %}>Lab</option>
-                                    <option value="50" {% if account.role == 50 %}selected="selected"{% endif %}>Chemist</option>
                                 </select>
                                 <input class="btn btn-primary" type="submit" value="Save"/>
                             </form>
@@ -70,14 +68,6 @@
             }
             else if(role == 30) {
                 document.getElementById('archive-modal-body').innerHTML = 'Are you sure you want to archive the admin '.concat(username, '?');
-                document.getElementById('archive-modal-hidden').value = pk;
-            }
-            else if(role == 40) {
-                document.getElementById('archive-modal-body').innerHTML = 'Are you sure you want to archive the lab '.concat(username, '?');
-                document.getElementById('archive-modal-hidden').value = pk;
-            }
-            else if(role == 50) {
-                document.getElementById('archive-modal-body').innerHTML = 'Are you sure you want to archive the chemist '.concat(username, '?');
                 document.getElementById('archive-modal-hidden').value = pk;
             }
         }

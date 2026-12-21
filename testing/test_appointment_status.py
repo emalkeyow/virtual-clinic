@@ -135,9 +135,9 @@ class TestAppointmentStatusUpdate(ScheduleTestCase):
         self.assertEqual(self._state(), ('Cancelled', False, False))
 
     def test_cancelling_from_the_update_page_notifies_the_patient(self):
-        from server.models import Message
+        from server.models import Notification
         self._post(self.doctor1, status='Cancelled')
-        self.assertEqual(Message.objects.filter(target=self.patient.account, header='Appointment cancelled').count(), 1)
+        self.assertEqual(Notification.objects.filter(account=self.patient.account, message__startswith='Appointment cancelled').count(), 1)
 
     def test_keeping_the_status_changes_nothing_about_the_slot(self):
         self._post(self.doctor1, status='Active', description='New text')

@@ -140,10 +140,6 @@
                                 <td>{{ total_appointments }}</td>
                             </tr>
                             </tr>
-                                <td>Medical tests created</td>
-                                <td>{{ total_med_tests }}</td>
-                            </tr>
-                            </tr>
                                 <td>Users registered</td>
                                 <td>{{ total_registered }}</td>
                             </tr>
@@ -155,15 +151,27 @@
         </div>
         <div class="col-md-6">
     {% else %}
-        <div class="col-md-6">in
+        <div class="col-md-6">
     {% endif %}
         <div class="panel panel-primary">
-            <div class="panel-heading">Recent messages</div>
+            <div class="panel-heading">Notifications</div>
             <div class="panel-body">
-                {% include "virtualclinic/message/simple_table.html" %}
+                {% if notifications %}
+                    <table class="table table-striped">
+                        <tbody>
+                        {% for n in notifications %}
+                            <tr>
+                                <td>{{ n.sent_timestamp|date:"M d, Y H:i" }}</td>
+                                <td>{{ n.message }}</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>You have no notifications.</p>
+                {% endif %}
             </div>
-        <div class="panel-footer"><a href="/message/list/" style="color: #F09217 !important; font-weight: bold;">For a more detailed message view, click here</a></div>
-    </div>
+            <div class="panel-footer"><a href="/appointment/list/" style="color: #F09217 !important; font-weight: bold;">View your appointments</a></div>
+        </div>
 
-   
 {% endblock %}

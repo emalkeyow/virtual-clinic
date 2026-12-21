@@ -1,5 +1,5 @@
 from django.contrib import admin
-from server.models import Location, Hospital , Account, Profile, Action, Appointment, MedicalTest
+from server.models import Location, Hospital , Account, Profile, Action, Appointment
 
 class LocationAdmin(admin.ModelAdmin):
     fields = ['city', 'zip', 'state', 'country', 'address']
@@ -73,21 +73,3 @@ class AppointmentAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Appointment, AppointmentAdmin)
-
-
-class MedicalTestAdmin(admin.ModelAdmin):
-    fields = [
-        'name',
-        'date',
-        'hospital',
-        'description',
-        'doctor',
-        'patient',
-        'private',
-        'completed',
-        'image1'
-    ]
-    list_display = ('name', 'doctor', 'patient', 'date')
-
-
-admin.site.register(MedicalTest, MedicalTestAdmin)

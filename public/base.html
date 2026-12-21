@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
 
-    <title>Virtual Clinic {% block title %}{% endblock %}</title>
+    <title>Clinic Appointments {% block title %}{% endblock %}</title>
     <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/bootswatch/3.3.2/flatly/bootstrap.css"/>
     <link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datetimepicker/4.17.47/css/bootstrap-datetimepicker.min.css"/>
     <link rel="stylesheet" type="text/css" href="/static/css/dashboard.css"/>
@@ -360,7 +360,7 @@ div.dataTables_wrapper .dataTables_paginate .paginate_button,
                     <span class="icon-bar"></span>
                     <span class="icon-bar"></span>
                 </button>
-                <a class="navbar-brand" href="/{% block brand_link %}profile/{% endblock %}"><i class="fa fa-hospital-o"></i>  VirtualClinic</a>
+                <a class="navbar-brand" href="/{% block brand_link %}profile/{% endblock %}"><i class="fa fa-hospital-o"></i>  Clinic Appointments</a>
             </div>
             <div id="navbar" class="navbar-collapse collapse">
                 <ul class="nav navbar-nav navbar-right">
@@ -405,7 +405,7 @@ div.dataTables_wrapper .dataTables_paginate .paginate_button,
                     <ul class="nav navbar-nav">
                         {% if user.account.role >= 0 %}
                             <li class="{% block sidebar_profile %}{% endblock %}"><a href="/profile/">Profile<i class="pull-right fa fa-user"></i></a></li>
-                            <li class="{% block sidebar_message %}{% endblock %}"><a href="/message/list/">Messages<i class="pull-right fa fa-envelope"></i></a></li>
+                            <li><a href="/profile/">Notifications{% if unread_notification_count %} <span class="badge" style="background-color:#F09217;">{{ unread_notification_count }}</span>{% endif %}<i class="pull-right fa fa-bell"></i></a></li>
                         {% endif %}
 
                         {% if user.account.role == 10 or user.account.role == 20 or user.account.role == 30 %}

@@ -2,11 +2,11 @@ from django.shortcuts import render
 from django.contrib.auth import authenticate
 
 from server.forms import PasswordForm, ProfileForm
-from server.models import Action, Account, Message
+from server.models import Action, Account, Notification
+from django.utils import timezone
 from server import appointment
 from server import views
 from server import logger
-from server import message
 
 
 def profile_view(request):
@@ -24,10 +24,12 @@ def profile_view(request):
         template_data['total_logins'] = Action.objects.filter(description__icontains="Account login").count()
         template_data['total_logouts'] = Action.objects.filter(description__icontains="Account logout").count()
         template_data['total_appointments'] = Action.objects.filter(description__icontains="Appointment created").count()
-        template_data['total_med_tests'] = Action.objects.filter(description__icontains="Medical Test created").count()
         template_data['total_registered'] = Action.objects.filter(description__icontains="registered").count()
-    message.parse_message_archive(request, template_data)
-    template_data['messages'] = Message.objects.filter(target=request.user.account, target_deleted=False)
+    # Recent appointment notifications; showing them marks them as read
+    unread = Notification.objects.filter(account=request.user.account, read=False)
+    template_data['notifications'] = list(
+        Notification.objects.filter(account=request.user.account).order_by('-sent_timestamp')[:10])
+    unread.update(read=True, read_timestamp=timezone.now())
     return render(request, 'virtualclinic/profile.html', template_data)
 
 

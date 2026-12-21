@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.utils import timezone
 
-from server.models import Account, Profile, Hospital, MedicalInfo, MedicalTest, IND_STATES, Appointment, Message, Speciality, APPOINTMENT_TYPE, Symptom, ScheduleSlot
+from server.models import Account, Profile, Hospital, MedicalInfo, IND_STATES, Appointment, Speciality, APPOINTMENT_TYPE, Symptom, ScheduleSlot
 
 
 
@@ -341,35 +341,6 @@ class EmployeeRegistrationForm(BasicForm):
         return cleaned_data
 
 
-class PrescriptionForm(BasicForm):
-    patient = forms.ModelChoiceField(queryset=Account.objects.filter(role=Account.ACCOUNT_PATIENT))
-    setup_field(patient)
-    doctor = forms.ModelChoiceField(queryset=Account.objects.filter(role=Account.ACCOUNT_DOCTOR))
-    setup_field(doctor)
-    date = forms.DateField()
-    setup_field(date)
-    medication = forms.CharField(max_length=50)
-    setup_field(medication,"Enter medication here")
-    strength = forms.CharField(max_length=30)
-    setup_field(strength,"Enter strength here")
-    instruction = forms.CharField(max_length=200)
-    setup_field(instruction,"Enter instruction here")
-    refill = forms.IntegerField()
-    setup_field(refill,"Enter number of refills")
-    active = forms.BooleanField(required=False)
-    setup_field(active, "Check once completed")
-
-    def assign(self, prescription):
-        prescription.patient = self.cleaned_data['patient']
-        prescription.doctor = self.cleaned_data['doctor']
-        prescription.date = self.cleaned_data['date']
-        prescription.medication = self.cleaned_data['medication']
-        prescription.strength = self.cleaned_data['strength']
-        prescription.instruction = self.cleaned_data['instruction']
-        prescription.refill = self.cleaned_data['refill']
-        prescription.active = self.cleaned_data['active']
-
-
 class HospitalForm(BasicForm):
     city = forms.CharField(max_length=50)
     setup_field(city,"Enter hospital's city")
@@ -383,96 +354,6 @@ class HospitalForm(BasicForm):
     setup_field(name,"Enter hospitals name")
     phone = forms.CharField(max_length=10)
     setup_field(phone, "Enter hospitals phone number")
-
-
-class MedTestForm(BasicForm):
-    name = forms.CharField(max_length=50)
-    setup_field(name)
-    date = forms.DateField()
-    setup_field(date)
-    hospital = forms.ModelChoiceField(queryset=Hospital.objects.all())
-    setup_field(hospital)
-    description = forms.CharField(max_length=200)
-    setup_field(description,"Enter description here")
-    doctor = forms.ModelChoiceField(queryset=Account.objects.filter(role=Account.ACCOUNT_DOCTOR))
-    setup_field(doctor)
-    patient = forms.ModelChoiceField(queryset=Account.objects.filter(role=Account.ACCOUNT_PATIENT))
-    setup_field(patient)
-    private = forms.BooleanField(required=False)
-    setup_field(private)
-    completed = forms.BooleanField(required=False)
-    setup_field(completed)
-    image1 = forms.FileField(label='Image 1', required=False)
-    setup_field(image1)
-    image2 = forms.FileField(label='Image 2', required=False)
-    setup_field(image2)
-    image3 = forms.FileField(label='Image 3', required=False)
-    setup_field(image3)
-    image4 = forms.FileField(label='Image 4', required=False)
-    setup_field(image4)
-    image5 = forms.FileField(label='Image 5', required=False)
-    setup_field(image5)
-
-    def assign(self,medtest):
-        medtest.name = self.cleaned_data['name']
-        medtest.date = self.cleaned_data['date']
-        medtest.hospital = self.cleaned_data['hospital']
-        medtest.description = self.cleaned_data['description']
-        medtest.doctor = self.cleaned_data['doctor']
-        medtest.patient = self.cleaned_data['patient']
-        medtest.private = self.cleaned_data['private']
-        medtest.completed = self.cleaned_data['completed']
-        medtest.image1 = self.cleaned_data['image1']
-        medtest.image2 = self.cleaned_data['image2']
-        medtest.image3 = self.cleaned_data['image3']
-        medtest.image4 = self.cleaned_data['image4']
-        medtest.image5 = self.cleaned_data['image5']
-
-    def generate(self):
-        return MedicalTest(
-            name = self.cleaned_data['name'],
-            date = self.cleaned_data['date'],
-            hospital = self.cleaned_data['hospital'],
-            description = self.cleaned_data['description'],
-            doctor = self.cleaned_data['doctor'],
-            patient = self.cleaned_data['patient'],
-            private = self.cleaned_data['private'],
-            completed = self.cleaned_data['completed'],
-            image1 = self.cleaned_data['image1'],
-            image2 =self.cleaned_data['image2'],
-            image3 =self.cleaned_data['image3'],
-            image4 =self.cleaned_data['image4'],
-            image5 = self.cleaned_data['image5'],
-        )
-
-
-class MedTestDisplayForm(BasicForm):
-    name = forms.CharField(max_length=50)
-    setup_field(name)
-    date = forms.DateField()
-    setup_field(date)
-    hospital = forms.ModelChoiceField(queryset=Hospital.objects.all())
-    setup_field(hospital)
-    description = forms.CharField(max_length=200)
-    setup_field(description, "Enter description here")
-    doctor = forms.ModelChoiceField(queryset=Account.objects.filter(role=20))
-    setup_field(doctor)
-    patient = forms.ModelChoiceField(queryset=Account.objects.filter(role=10))
-    setup_field(patient)
-    private = forms.BooleanField(required=False)
-    setup_field(private)
-    completed = forms.BooleanField(required=False)
-    setup_field(completed)
-
-    def assign(self,medtest):
-        medtest.name = self.cleaned_data['name']
-        medtest.date = self.cleaned_data['date']
-        medtest.hospital = self.cleaned_data['hospital']
-        medtest.description = self.cleaned_data['description']
-        medtest.doctor = self.cleaned_data['doctor']
-        medtest.patient = self.cleaned_data['patient']
-        medtest.private = self.cleaned_data['private']
-        medtest.completed = self.cleaned_data['completed']
 
 
 class MedicalInfoForm(BasicForm):
@@ -502,23 +383,6 @@ class MedicalInfoForm(BasicForm):
         medicalInfo.diabetes = self.cleaned_data['diabetes']
         medicalInfo.stroke = self.cleaned_data['stroke']
         medicalInfo.comments = self.cleaned_data['comments']
-
-
-class MessageForm(BasicForm):
-    target = forms.ModelChoiceField(queryset=Account.objects.all(), label="To")
-    setup_field(target)
-    header = forms.CharField(max_length=300)
-    setup_field(header,"Message header")
-    body = forms.CharField(max_length=1000)
-    setup_field(body,"Message body")
-
-    def generate(self, sender):
-        return Message(
-            target=self.cleaned_data['target'],
-            sender=sender,
-            header=self.cleaned_data['header'],
-            body=self.cleaned_data['body'],
-        )
 
 
 class ImportForm(forms.Form):

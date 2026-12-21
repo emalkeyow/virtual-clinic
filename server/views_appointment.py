@@ -7,7 +7,7 @@ from server.models import Account, Appointment, Action
 from server import views
 from server import appointment
 from server import logger
-from server import message
+from server import notifications
 
 from django.shortcuts import render, get_object_or_404
 from django.http import HttpResponseRedirect
@@ -131,7 +131,7 @@ def update_view(request):
                 form = AppointmentUpdateForm(initial=AppointmentUpdateForm.initial_for(appointment),
                                              can_set_status=can_set_status,
                                              current_status=appointment.status)
-                send = message.send_appointment_cancel if newly_cancelled else message.send_appointment_update
+                send = notifications.send_appointment_cancel if newly_cancelled else notifications.send_appointment_update
                 if account.role == Account.ACCOUNT_PATIENT:
                     send(request, appointment, appointment.doctor)
                 elif account.role == Account.ACCOUNT_DOCTOR:
@@ -190,12 +190,12 @@ def create_view(request):
                 form._errors = {}
                 request.session['alert_success'] = "Successfully created your appointment!"
                 if request.user.account.role == Account.ACCOUNT_DOCTOR:
-                    message.send_appointment_create(request,appointment,appointment.patient)
+                    notifications.send_appointment_create(request,appointment,appointment.patient)
                 elif request.user.account.role == Account.ACCOUNT_PATIENT:
-                    message.send_appointment_create(request, appointment, appointment.doctor)
+                    notifications.send_appointment_create(request, appointment, appointment.doctor)
                 else:
-                    message.send_appointment_create(request, appointment, appointment.patient)
-                    message.send_appointment_create(request, appointment, appointment.doctor)
+                    notifications.send_appointment_create(request, appointment, appointment.patient)
+                    notifications.send_appointment_create(request, appointment, appointment.doctor)
                 return HttpResponseRedirect('/appointment/list/')
     else:
         form._errors = {}

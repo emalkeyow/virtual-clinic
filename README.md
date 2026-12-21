@@ -1,68 +1,41 @@
-# Virtual Clinic - An Integrated Care System
+# Clinic Appointment Scheduling System
 
 [![Build Status](https://github.com/mishal23/virtual-clinic/actions/workflows/django.yml/badge.svg)](https://github.com/mishal23/virtual-clinic/blob/master/.github/workflows/django.yml)
 [![Coverage Status](https://img.shields.io/codecov/c/github/mishal23/virtual-clinic.svg)](https://codecov.io/gh/mishal23/virtual-clinic)
 [![CII Best Practices](https://bestpractices.coreinfrastructure.org/projects/1873/badge)](https://bestpractices.coreinfrastructure.org/projects/1873)
 
-A software to simplify the process of Health Care in hospitals to help the patients, doctor, labs, chemist.
+A standalone web system for scheduling clinic appointments. Doctors publish their availability as time slots, patients book them online, and staff handle walk-ins. Derived from the Virtual Clinic project with the pharmacy, laboratory and internal-messaging modules removed.
 
 ## Introduction
 
-- Everything is well documented, please take a look at [docs](./docs) folder.
-- All the required UML Diagrams are also drawn.
 - Steps to setup the project are mentioned [here](./docs/INSTALLATION.md)
 - Steps to deploy are mentioned [here](./docs/DEPLOY.md)
+- Run the tests with `python manage.py test testing`
 
-## Features:
+## Features
 
-- Common Login for all users
-- Patient Registration
+- Common login for all users, patient self-registration
 
 ### Admin
 
-- Add Doctor/Lab/Chemist
-- Archive Users
-- Restore Archived Users
-- Add/Delete Speciality/Symptoms
-- Add Hospitals
-- View Activity
-- View System Statistics
-- View/Send Messages
-- Update Profile
-- Change Password
-
-### Patient
-
-- Create Appointments
-- Update Medical Information
-- View Prescriptions
-- View Medical Tests
-- View/Send Messages
-- Generate Invoice of Prescription
-- Update Profile
-- Change Password
+- Add/Archive/Restore Doctors, Admins and Patients
+- Manage Hospitals/Clinics, Specialities and Symptoms
+- Create, edit or remove schedule slots for any doctor, and manage any appointment
+- View Activity and System Statistics, CSV import/export, data backup
 
 ### Doctor
 
-- Consult Appointments
-- View/Update/Generate Prescriptions
-- View Medical Information of patients
-- Update Profile
-- Change Password
+- Create and delete their own availability slots
+- View their appointment list and calendar
+- Book walk-in appointments, mark appointments Completed or Cancelled
+- View the medical information of patients
 
-### Lab
+### Patient
 
-- Upload Medical Tests
-- View/Send Messages
-- Update Profile
-- Change Password
-
-### Chemist
-
-- Update Medicine Delivery Status(Update Prescriptions)
-- View/Send Messages
-- Update Profile
-- Change Password
+- Browse available slots and book appointments online
+- Reschedule or cancel their own appointments (the slot is released)
+- Receive notifications about appointment changes
+- Update Medical Information, Profile and Password
 
 ## Structure of Repository
 

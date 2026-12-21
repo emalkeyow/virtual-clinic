@@ -3,39 +3,9 @@ from django.http import HttpResponse
 from django.contrib.auth.models import User
 from django.core.exceptions import ObjectDoesNotExist
 import datetime
-from server.models import Account, Profile, Action, MedicalInfo, Prescription
+from server.models import Account, Profile, Action, MedicalInfo
 from server import logger
-from server.utils import render_to_pdf
-from django.views.generic import View 
-from django.template.loader import get_template
 import socket
-
-
-class GeneratePdf(View):
-    def get(self, request, *args, **kwargs):
-        authentication_result = authentication_check(
-            request,
-            [Account.ACCOUNT_DOCTOR, Account.ACCOUNT_PATIENT]
-        )
-        if authentication_result is not None:
-            return authentication_result
-        template = get_template('pdf.html')
-        pk = request.GET['pk']
-        print(pk)
-        prescription = Prescription.objects.get(pk=pk)
-        print(prescription)
-        data = {
-            'today': datetime.date.today(),
-            'date': prescription.date,
-            'patient_name': prescription.patient,
-            'doctor_name': prescription.doctor,
-            'medication': prescription.medication,
-            'instruction': prescription.instruction,
-            'strength': prescription.strength,
-            'order_id': prescription.pk
-        }
-        pdf = render_to_pdf('pdf.html', data)
-        return HttpResponse(pdf, content_type='application/pdf')
 
 
 def authentication_check(request, required_roles=None, required_GET=None):
@@ -47,9 +17,9 @@ def authentication_check(request, required_roles=None, required_GET=None):
     """
     # Authentication check. Users not logged in cannot view this page
     if not request.user.is_authenticated:
-        request.session['alert_danger'] = "You must be logged into VirtualClinic to view that page."
+        request.session['alert_danger'] = "You must be logged into the Clinic Appointment System to view that page."
         return HttpResponseRedirect('/')
-    # Sanity Check. Users without accounts cannot interact with virtual clinic
+    # Sanity Check. Users without accounts cannot use the system
     try:
         request.user.account
     except ObjectDoesNotExist:

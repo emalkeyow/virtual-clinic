@@ -37,7 +37,7 @@ def setup_view(request):
             )
             logger.log(Action.ACTION_ACCOUNT, "Account login", user.account)
             login(request, user)
-            request.session['alert_success'] = "Successfully setup Virtual Clinic's primary admin account."
+            request.session['alert_success'] = "Successfully setup the Clinic Appointment System's primary admin account."
             return HttpResponseRedirect('/profile/')
     else:
         form = AccountRegisterForm()
@@ -97,7 +97,7 @@ def login_view(request):
                     if userInfo.archive == False:
                         login(request, user)
                         logger.log(Action.ACTION_ACCOUNT, "Account login", request.user.account)
-                        request.session['alert_success'] = "Successfully logged into VirtualClinic."
+                        request.session['alert_success'] = "Successfully logged into the Clinic Appointment System."
                         return HttpResponseRedirect('/profile/')
                     else:
                         request.session['alert_danger'] = "Account is archived! Please create a new account"
@@ -140,7 +140,7 @@ def register_user(email, password, firstname, lastname, role, speciality=None):
             )
             logger.log(Action.ACTION_ACCOUNT, "Account Login", user.account)
             login(request, user)
-            request.session['alert_success'] = "Successfully registered with VirtualClinic."
+            request.session['alert_success'] = "Successfully registered with the Clinic Appointment System."
             return HttpResponseRedirect('/profile/')
     else:
         form = AccountRegisterForm()
@@ -269,7 +269,7 @@ def register_view(request):
             )
             logger.log(Action.ACTION_ACCOUNT, "Account Login", user.account)
             login(request, user)
-            request.session['alert_success'] = "Successfully registered with VirtualClinic."
+            request.session['alert_success'] = "Successfully registered with the Clinic Appointment System."
             return HttpResponseRedirect('/profile/')
     else:
         form = AccountRegisterForm()
