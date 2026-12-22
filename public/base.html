@@ -329,19 +329,34 @@ div.dataTables_wrapper .dataTables_paginate .paginate_button,
 
 
 @media (min-width: 768px) {
+  /* The sidebar scrolls with the page (not fixed). dashboard.css makes .main absolutely
+     positioned, so <body> has no real height: the sidebar is sized by its own content
+     (at least one screen tall) instead of being stretched with top + bottom. */
+  body {
+    position: relative;
+  }
+
   .sidebar {
-    position: fixed !important;
+    position: absolute !important;
     top: 51px; /* Height of top navbar */
-    bottom: 0;
+    bottom: auto;
     left: 0;
     width: 220px;
-    overflow-y: auto;
+    height: auto !important;
+    min-height: calc(100vh - 51px);
+    /* dashboard.css pads the sidebar by 4000px (and pulls it back with a negative margin) to
+       fake an endless column; that only works in normal flow and would make this page 4000px
+       taller, so it is switched off here. */
+    padding-bottom: 0 !important;
+    margin-bottom: 0 !important;
   }
 
   #page-wrapper {
     margin-left: 220px !important;
   }
 }
+
+
     </style>
 
 
@@ -360,7 +375,7 @@ div.dataTables_wrapper .dataTables_paginate .paginate_button,
                     <span class="icon-bar"></span>
                     <span class="icon-bar"></span>
                 </button>
-                <a class="navbar-brand" href="/{% block brand_link %}profile/{% endblock %}"><i class="fa fa-hospital-o"></i>  Clinic Appointments</a>
+                <a class="navbar-brand" href="/{% block brand_link %}profile/{% endblock %}"><i class="fa fa-hospital-o"></i>  VIRT-AP</a>
             </div>
             <div id="navbar" class="navbar-collapse collapse">
                 <ul class="nav navbar-nav navbar-right">
@@ -405,7 +420,7 @@ div.dataTables_wrapper .dataTables_paginate .paginate_button,
                     <ul class="nav navbar-nav">
                         {% if user.account.role >= 0 %}
                             <li class="{% block sidebar_profile %}{% endblock %}"><a href="/profile/">Profile<i class="pull-right fa fa-user"></i></a></li>
-                            <li><a href="/profile/">Notifications{% if unread_notification_count %} <span class="badge" style="background-color:#F09217;">{{ unread_notification_count }}</span>{% endif %}<i class="pull-right fa fa-bell"></i></a></li>
+                            <li class="{% block sidebar_notifications %}{% endblock %}"><a href="/notifications/">Notifications{% if unread_notification_count %} <span class="badge" style="background-color:#F09217;">{{ unread_notification_count }}</span>{% endif %}<i class="pull-right fa fa-bell"></i></a></li>
                         {% endif %}
 
                         {% if user.account.role == 10 or user.account.role == 20 or user.account.role == 30 %}
@@ -421,7 +436,7 @@ div.dataTables_wrapper .dataTables_paginate .paginate_button,
                         </li>
                     {% endif %}
 
-                    <!-- Medical Info link condition -->
+                    <!-- Medical Info link -->
                     {% if user.account.role == 10 or user.account.role == 20 or user.account.role == 30 %}
                         <li class="{% block sidebar_medicalinfo %}{% endblock %}">
                             <a href="{% if user.account.role == 10 %}/medicalinfo/patient/{% else %}/medicalinfo/list/{% endif %}">

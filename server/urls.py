@@ -57,6 +57,7 @@ urlpatterns = [
     re_path(r'^profile/$', views_profile.profile_view, name='profile'),
     re_path(r'^profile/update/$', views_profile.update_view, name='profile/update'),
     re_path(r'^profile/password/$', views_profile.password_view, name='profile/password'),
+    re_path(r'^notifications/$', views_profile.notifications_view, name='notifications'),
 
 
 

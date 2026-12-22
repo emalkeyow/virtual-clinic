@@ -46,10 +46,10 @@ def list_view(request):
     return render(request, 'virtualclinic/appointment/list.html', template_data)
 
 def calendar_view(request):
-    # Authentication check
+    # Authentication check (admins can see the clinic-wide calendar, like the list view)
     authentication_result = views.authentication_check(
         request,
-        [Account.ACCOUNT_PATIENT, Account.ACCOUNT_DOCTOR]
+        [Account.ACCOUNT_PATIENT, Account.ACCOUNT_DOCTOR, Account.ACCOUNT_ADMIN]
     )
     if authentication_result is not None:
         return authentication_result

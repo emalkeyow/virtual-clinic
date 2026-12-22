@@ -84,3 +84,16 @@ def update_view(request):
             form = ProfileForm(profile.get_populated_fields())
     template_data['form'] = form
     return render(request, 'virtualclinic/profile/update.html', template_data)
+
+def notifications_view(request):
+    """Lists the user's appointment notifications (newest first); opening the page marks them read."""
+    authentication_result = views.authentication_check(request)
+    if authentication_result is not None:
+        return authentication_result
+    template_data = views.parse_session(request)
+    notifications = list(Notification.objects.filter(account=request.user.account).order_by('-sent_timestamp')[:50])
+    for n in notifications:
+        n.was_unread = not n.read     # lets the template flag the ones that were new on arrival
+    Notification.objects.filter(account=request.user.account, read=False).update(read=True, read_timestamp=timezone.now())
+    template_data['notifications'] = notifications
+    return render(request, 'virtualclinic/notifications.html', template_data)
