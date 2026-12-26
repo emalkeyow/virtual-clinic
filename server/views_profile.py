@@ -7,6 +7,7 @@ from django.utils import timezone
 from server import appointment
 from server import views
 from server import logger
+from server import queueing
 
 
 def profile_view(request):
@@ -25,6 +26,7 @@ def profile_view(request):
         template_data['total_logouts'] = Action.objects.filter(description__icontains="Account logout").count()
         template_data['total_appointments'] = Action.objects.filter(description__icontains="Appointment created").count()
         template_data['total_registered'] = Action.objects.filter(description__icontains="registered").count()
+    template_data['queue_ctx'] = queueing.queue_context(request.user.account)   # Now Serving / Up Next card
     # Recent appointment notifications; showing them marks them as read
     unread = Notification.objects.filter(account=request.user.account, read=False)
     template_data['notifications'] = list(
@@ -84,6 +86,7 @@ def update_view(request):
             form = ProfileForm(profile.get_populated_fields())
     template_data['form'] = form
     return render(request, 'virtualclinic/profile/update.html', template_data)
+
 
 def notifications_view(request):
     """Lists the user's appointment notifications (newest first); opening the page marks them read."""

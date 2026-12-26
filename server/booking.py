@@ -1,9 +1,10 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from server.models import Appointment, ScheduleSlot
+from server.models import Account, Appointment, ScheduleSlot
 
 
 class BookingError(Exception):
@@ -175,7 +176,130 @@ def update_appointment(appointment, form):
             release_slot(appointment)
         form.assign(appointment)
         appointment.status = new_status
+        _sync_checkin_status(appointment, old_status)
         appointment.save()
         if new_status == "Completed":
             _remove_completed_slot(appointment)
     return appointment
+
+
+# ---------------------------------------------------------------------------------------------
+# Check-in status, cancelling, completing
+# ---------------------------------------------------------------------------------------------
+
+def _sync_checkin_status(appointment, old_status):
+    """Keeps appointment.checkin_status in line with the booking status after a status change."""
+    if appointment.status == "Completed":
+        appointment.checkin_status = Appointment.CHECKIN_COMPLETED
+    elif appointment.status == "Cancelled":
+        appointment.checkin_status = Appointment.CHECKIN_CANCELLED
+    elif old_status != "Active":
+        appointment.checkin_status = Appointment.CHECKIN_SCHEDULED   # reopened
+
+
+def cancel_appointment(appointment):
+    """
+    Cancels an Active appointment and frees its slot, in one transaction. The caller checks
+    who may cancel. Returns True if it was cancelled, False if it was not Active.
+    """
+    with transaction.atomic():
+        if appointment.status != "Active":
+            return False
+        appointment.status = "Cancelled"
+        appointment.checkin_status = Appointment.CHECKIN_CANCELLED
+        appointment.save()
+        release_slot(appointment)      # the slot can be booked again
+    return True
+
+
+def complete_appointment(appointment):
+    """
+    Marks an Active appointment Completed (final). Like the status change on the update page, its
+    slot is removed from the schedule.
+    """
+    with transaction.atomic():
+        appointment.status = "Completed"
+        appointment.checkin_status = Appointment.CHECKIN_COMPLETED
+        appointment.save()
+        _remove_completed_slot(appointment)
+    return appointment
+
+
+# ---------------------------------------------------------------------------------------------
+# Cancellation / reschedule cutoff for patients
+# ---------------------------------------------------------------------------------------------
+
+def cutoff_hours():
+    return getattr(settings, 'APPOINTMENT_CUTOFF_HOURS', 2)
+
+
+def cutoff_message():
+    hours = cutoff_hours()
+    return ("Appointments cannot be cancelled or rescheduled by patients within {0} hour{1} of the start time. "
+            "Please contact the clinic.".format(hours, "" if hours == 1 else "s"))
+
+
+def within_cutoff(appointment, now=None):
+    """True if the appointment starts in less than APPOINTMENT_CUTOFF_HOURS (or has already started)."""
+    now = now or timezone.now()
+    return appointment.startTime - now < timedelta(hours=cutoff_hours())
+
+
+def patient_is_locked_out(account, appointment, now=None):
+    """Patients are blocked inside the cutoff window; doctors and admins never are."""
+    return account.role == Account.ACCOUNT_PATIENT and within_cutoff(appointment, now)
+
+
+# ---------------------------------------------------------------------------------------------
+# One-click reschedule
+# ---------------------------------------------------------------------------------------------
+
+def reschedule_appointment(appointment, new_slot_id, account):
+    """
+    Moves an Active appointment to another free slot of the same doctor, in ONE transaction:
+    the new slot is reserved, the old slot is freed, the appointment gets the new slot and times
+    (and a new queue token if the day changed) and goes back to 'Scheduled'.
+
+    Patients are blocked inside the cutoff window; doctors and admins are not.
+
+    :raises BookingError: not allowed, slot missing / taken / in the past / another doctor's, or the
+                          patient has another appointment at that time. Nothing changes then.
+    :return: (appointment, old_start_time)
+    """
+    with transaction.atomic():
+        appointment = Appointment.objects.select_for_update().get(pk=appointment.pk)
+        if appointment.status != "Active":
+            raise BookingError("Only active appointments can be rescheduled.")
+        if patient_is_locked_out(account, appointment):
+            raise BookingError(cutoff_message())
+        if appointment.checkin_status != Appointment.CHECKIN_SCHEDULED:
+            raise BookingError("This appointment is already checked in and can no longer be rescheduled.")
+
+        try:
+            new_slot = ScheduleSlot.objects.get(pk=new_slot_id)
+        except (ScheduleSlot.DoesNotExist, ValueError, TypeError):
+            raise BookingError("The selected time slot does not exist. Please choose another one.")
+        if new_slot.pk == appointment.slot_id:
+            raise BookingError("That is already the time of this appointment.")
+        start, end = _slot_datetimes(new_slot)
+        if start <= timezone.now():
+            raise BookingError("You cannot move an appointment to a time that has already passed.")
+        clash = Appointment.objects.filter(patient=appointment.patient, status="Active",
+                                           startTime__lt=end, endTime__gt=start).exclude(pk=appointment.pk)
+        if clash.exists():
+            raise BookingError("The patient already has another appointment at that time.")
+
+        old_start = appointment.startTime
+        _move_to_slot(appointment, new_slot.pk)       # validates the doctor, reserves new, frees old
+        appointment.checkin_status = Appointment.CHECKIN_SCHEDULED
+        appointment.save()                            # a new day also means a new queue token
+    return appointment, old_start
+
+
+def free_future_slots(doctor_account):
+    """The free slots of a doctor that have not started yet, soonest first."""
+    now = timezone.now()
+    slots = ScheduleSlot.objects.filter(doctor=doctor_account, is_booked=False,
+                                        date__gte=timezone.localdate()).order_by('date', 'start_time')
+    return [slot for slot in slots if _slot_datetimes(slot)[0] > now]
+

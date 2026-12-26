@@ -239,6 +239,21 @@ class Action(models.Model):
 
 
 class Appointment(models.Model):
+    # Where the patient is on the day: set by the doctor/admin (Check In -> Start Consultation -> Complete).
+    # `status` (Active / Completed / Cancelled) stays the lifecycle of the booking itself.
+    CHECKIN_SCHEDULED = "Scheduled"
+    CHECKIN_WAITING = "Checked In"
+    CHECKIN_IN_CONSULTATION = "In Consultation"
+    CHECKIN_COMPLETED = "Completed"
+    CHECKIN_CANCELLED = "Cancelled"
+    CHECKIN_STATUSES = (
+        (CHECKIN_SCHEDULED, "Scheduled"),
+        (CHECKIN_WAITING, "Checked In / Waiting"),
+        (CHECKIN_IN_CONSULTATION, "In Consultation"),
+        (CHECKIN_COMPLETED, "Completed"),
+        (CHECKIN_CANCELLED, "Cancelled"),
+    )
+
     doctor = models.ForeignKey(Account, related_name="appointment_doctor",on_delete = models.CASCADE)
     patient = models.ForeignKey(Account, related_name="appointment_patient",on_delete = models.CASCADE)
     description = models.CharField(max_length=200)
@@ -252,6 +267,36 @@ class Appointment(models.Model):
     # The ScheduleSlot this appointment was booked from. Not unique on purpose: a cancelled
     # appointment keeps pointing at its slot even after the slot is freed and booked again.
     slot = models.ForeignKey('ScheduleSlot', null=True, blank=True, on_delete=models.SET_NULL, related_name='appointments')
+
+    # Daily queue token ("Q-001", "Q-002", ... per doctor per day). Assigned automatically by save()
+    # (see server/queueing.py). Appointments made before this feature have none.
+    queue_date = models.DateField(null=True, blank=True)
+    queue_number = models.CharField(max_length=10, null=True, blank=True)
+    checkin_status = models.CharField(max_length=20, choices=CHECKIN_STATUSES, default=CHECKIN_SCHEDULED)
+
+    class Meta:
+        constraints = [
+            # NULLs are distinct, so old appointments without a token never clash
+            models.UniqueConstraint(fields=['doctor', 'queue_date', 'queue_number'], name='unique_queue_token_per_doctor_day'),
+        ]
+
+    @property
+    def reference_code(self):
+        return "APT-{0:06d}".format(self.pk) if self.pk else ""
+
+    def save(self, *args, **kwargs):
+        """Gives the appointment its daily queue token (retrying if another booking took the number)."""
+        from django.db import IntegrityError, transaction
+        from server import queueing
+        for attempt in range(5):
+            assigned = queueing.ensure_queue_number(self)
+            try:
+                with transaction.atomic():
+                    return super(Appointment, self).save(*args, **kwargs)
+            except IntegrityError:
+                if not assigned or attempt == 4:
+                    raise
+                self.queue_number = None    # someone took that number at the same moment: pick the next one
 
     def get_populated_fields(self):
         """used to collect form data"""
@@ -410,3 +455,22 @@ class ScheduleSlot(models.Model):
 
     def __str__(self):
         return f"{self.doctor} | {self.date} ({self.start_time.strftime('%H:%M')} - {self.end_time.strftime('%H:%M')})"
+
+
+class ScheduleBlackout(models.Model):
+    """A date (range) on which a doctor is unavailable: a day off or an emergency closure."""
+    doctor = models.ForeignKey(Account, on_delete=models.CASCADE, related_name='blackouts')
+    start_date = models.DateField()
+    end_date = models.DateField()
+    reason = models.CharField(max_length=100, blank=True)
+    created_by = models.ForeignKey(Account, null=True, blank=True, on_delete=models.SET_NULL,
+                                   related_name='blackouts_created')
+    created = models.DateTimeField(auto_now_add=True)
+
+    def covers(self, day):
+        return self.start_date <= day <= self.end_date
+
+    def __str__(self):
+        if self.start_date == self.end_date:
+            return "{0} | {1}".format(self.doctor, self.start_date)
+        return "{0} | {1} - {2}".format(self.doctor, self.start_date, self.end_date)

@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Reschedule Appointment{% endblock %}
+{% block sidebar_appointment %}active{% endblock %}
+{% block body_header %}Reschedule Appointment{% endblock %}
+{% block body %}
+    <style>
+        .slots-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+        .slot-choice { width: 100%; padding: 10px; border: 2px solid #e2e8f0; border-radius: 8px; background: #fff; text-align: center; cursor: pointer; transition: all 0.2s ease-in-out; }
+        .slot-choice:hover { border-color: #084000; background-color: #f0fdf4; }
+    </style>
+    <p class="text-muted">
+        <strong>{{ appointment.description }}</strong><br>
+        Doctor: {{ appointment.doctor }} &middot; Patient: {{ appointment.patient }}<br>
+        Current time: <strong>{{ appointment.startTime|date:"M d, Y h:i A" }} &ndash; {{ appointment.endTime|date:"h:i A" }}</strong>
+        {% if appointment.queue_number %}&middot; Queue number {{ appointment.queue_number }}{% endif %}
+    </p>
+
+    {% if appointment.status != "Active" %}
+        <p class="lead">Only active appointments can be rescheduled.</p>
+    {% elif cutoff_locked %}
+        <div class="alert alert-warning">
+            <i class="fa fa-lock"></i>
+            This appointment starts in under {{ cutoff_hours }} hour{{ cutoff_hours|pluralize }}, so it can no longer be rescheduled
+            or cancelled online. Please contact the clinic.
+        </div>
+    {% elif not can_reschedule %}
+        <p class="lead">This patient is already checked in, so the appointment can no longer be rescheduled.</p>
+    {% else %}
+        <p class="lead">Choose a new time. Clicking a time moves the appointment right away; your old time is released.</p>
+        {% if available_slots %}
+            <form method="POST" action="/appointment/reschedule/?pk={{ appointment.pk }}"
+                  onsubmit="return confirm('Move this appointment to the time you clicked?');">
+                {% csrf_token %}
+                <div class="slots-grid">
+                    {% for slot in available_slots %}
+                        <button type="submit" name="slot" value="{{ slot.pk }}" class="slot-choice">
+                            <div><strong>{{ slot.date|date:"D, M d, Y" }}</strong></div>
+                            <div style="font-size: 0.9em; margin-top: 4px;">{{ slot.start_time|time:"h:i A" }} &ndash; {{ slot.end_time|time:"h:i A" }}</div>
+                        </button>
+                    {% endfor %}
+                </div>
+            </form>
+        {% else %}
+            <p class="text-danger">{{ appointment.doctor }} has no other free times right now. Please check back later.</p>
+        {% endif %}
+    {% endif %}
+    <p style="margin-top: 20px;"><a href="/appointment/list/" class="btn btn-default">Back to appointments</a></p>
+{% endblock %}

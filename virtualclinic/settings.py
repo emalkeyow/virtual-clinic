@@ -159,3 +159,8 @@ LOGIN_URL = '/'
 
 # Expire session cookies when the browser tab or window closes
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
+
+
+# Patients cannot cancel or reschedule an appointment that starts in less than this many hours.
+# Doctors and admins are not restricted.
+APPOINTMENT_CUTOFF_HOURS = 2

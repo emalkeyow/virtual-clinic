@@ -51,13 +51,20 @@ urlpatterns = [
     re_path(r'^appointment/create/$', views_home.appointment_create_view, name='appointment/create'),
     re_path(r'^api/appointments/all/$', views_api.appointment_views, name='api/appointment/all'),
     re_path(r'^appointment/walkin/$', views_appointment.appointment_walkin_view, name='appointment/walkin'),
+    re_path(r'^appointment/reschedule/$', views_appointment.reschedule_view, name='appointment/reschedule'),
+    re_path(r'^appointment/queue/$', views_appointment.queue_action_view, name='appointment/queue'),
+    re_path(r'^appointment/queue/card/$', views_appointment.queue_card_view, name='appointment/queue/card'),
+    re_path(r'^appointment/(?P<pk>\d+)/slip/$', views_appointment.slip_view, name='appointment/slip'),
     re_path(r'^schedule/delete/$', views_schedule.delete_view, name='schedule/delete'),
+    re_path(r'^schedule/generate/$', views_schedule.generate_view, name='schedule/generate'),
+    re_path(r'^schedule/blackout/$', views_schedule.blackout_view, name='schedule/blackout'),
+    re_path(r'^schedule/blackout/delete/$', views_schedule.blackout_delete_view, name='schedule/blackout/delete'),
     
 
     re_path(r'^profile/$', views_profile.profile_view, name='profile'),
+    re_path(r'^notifications/$', views_profile.notifications_view, name='notifications'),
     re_path(r'^profile/update/$', views_profile.update_view, name='profile/update'),
     re_path(r'^profile/password/$', views_profile.password_view, name='profile/password'),
-    re_path(r'^notifications/$', views_profile.notifications_view, name='notifications'),
 
 
 

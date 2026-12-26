@@ -4,12 +4,12 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponseRedirect, JsonResponse
 
-from server.forms import LoginForm, AccountRegisterForm, AppointmentForm, WalkInAppointmentForm, ScheduleSlotForm
+from server.forms import LoginForm, AccountRegisterForm, AppointmentForm, WalkInAppointmentForm, ScheduleSlotForm, RecurringSlotForm, BlackoutForm
 from server.models import Account, Action, Appointment, ScheduleSlot
 from server import views
 from server import logger
 from server.booking import book_appointment, BookingError
-from server.views_schedule import managed_slots
+from server.views_schedule import managed_slots, upcoming_blackouts
 from django.db.models import Q
 
 
@@ -220,6 +220,9 @@ def appointment_create_view(request):
     if is_staff:
         template_data['slot_form'] = slot_form
         template_data['managed_slots'] = managed_slots(account)
+        template_data['recurring_form'] = RecurringSlotForm(account=account, prefix='rec')
+        template_data['blackout_form'] = BlackoutForm(account=account, prefix='off')
+        template_data['blackouts'] = upcoming_blackouts(account)
     return render(request, 'virtualclinic/create_appointment.html', template_data)
 
 @login_required

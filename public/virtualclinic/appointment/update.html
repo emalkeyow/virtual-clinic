@@ -17,6 +17,12 @@
             {{ appointment.startTime|date:"M d, Y h:i A" }} &ndash; {{ appointment.endTime|date:"h:i A" }}
             &middot; Status: <strong>{{ appointment.status }}</strong>
         </p>
+        {% if cutoff_locked %}
+            <div class="alert alert-warning">
+                <i class="fa fa-lock"></i> This appointment starts in under {{ cutoff_hours }} hour{{ cutoff_hours|pluralize }}:
+                you can still edit the details, but the time cannot be changed online. Please contact the clinic.
+            </div>
+        {% endif %}
         {% if can_set_status %}
             <p class="text-muted">
                 <strong>Completed</strong> = the session is done. It is recorded in the activity log, its time slot is

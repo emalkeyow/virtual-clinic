@@ -99,6 +99,23 @@
     }
 </style>
     <p class="lead">Navigate through the VirtualClinic system using the bar on the left-hand side of the browser.</p>
+    {% if queue_ctx %}
+        <div class="col-md-12">
+            <div class="panel panel-primary">
+                <div class="panel-heading">Now Serving / Up Next &mdash; today</div>
+                <div class="panel-body" id="queue-card">{% include "virtualclinic/queue_card.html" %}</div>
+            </div>
+        </div>
+        <script>
+            // Keep the queue card live: reload just the card every 15 seconds
+            setInterval(function () {
+                fetch('/appointment/queue/card/', {credentials: 'same-origin'})
+                    .then(function (r) { return r.ok ? r.text() : null; })
+                    .then(function (html) { if (html !== null) { document.getElementById('queue-card').innerHTML = html; } })
+                    .catch(function () {});
+            }, 15000);
+        </script>
+    {% endif %}
     {% if user.account.role <= 20 %}
         <div class="col-md-7">
             <div class="panel panel-primary">

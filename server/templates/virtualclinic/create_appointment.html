@@ -170,6 +170,70 @@
     <p class="text-danger">{{ error }}</p>
   {% endfor %}
 
+  <!-- Generate recurring slots: date range x weekdays x daily window x slot length -->
+  <div class="panel panel-default">
+    <div class="panel-heading"><strong>Generate recurring time slots</strong></div>
+    <div class="panel-body">
+      <form method="POST" action="/schedule/generate/" class="form-inline">
+        {% csrf_token %}
+        {% if recurring_form.doctor %}
+          <div class="form-group"><label for="{{ recurring_form.doctor.id_for_label }}">Doctor</label> {{ recurring_form.doctor }}</div>
+        {% endif %}
+        <div class="form-group"><label for="{{ recurring_form.start_date.id_for_label }}">From</label> {{ recurring_form.start_date }}</div>
+        <div class="form-group"><label for="{{ recurring_form.end_date.id_for_label }}">To</label> {{ recurring_form.end_date }}</div>
+        <div class="form-group"><label for="{{ recurring_form.start_time.id_for_label }}">Daily start</label> {{ recurring_form.start_time }}</div>
+        <div class="form-group"><label for="{{ recurring_form.end_time.id_for_label }}">Daily end</label> {{ recurring_form.end_time }}</div>
+        <div class="form-group"><label for="{{ recurring_form.duration.id_for_label }}">Slot length</label> {{ recurring_form.duration }}</div>
+        <div style="margin: 10px 0;">
+          <strong>Days:</strong>
+          {% for checkbox in recurring_form.weekdays %}
+            <label class="checkbox-inline">{{ checkbox.tag }} {{ checkbox.choice_label }}</label>
+          {% endfor %}
+        </div>
+        <button type="submit" class="btn btn-success">Generate Slots</button>
+        <span class="help-block">Slots that overlap existing ones, are already over, or fall on a blocked-out day are skipped.</span>
+      </form>
+    </div>
+  </div>
+
+  <!-- Day off / emergency blackout -->
+  <div class="panel panel-default">
+    <div class="panel-heading"><strong>Block out days (day off / emergency)</strong></div>
+    <div class="panel-body">
+      <form method="POST" action="/schedule/blackout/" class="form-inline"
+            onsubmit="return confirm('Block out these days? Every active appointment on them will be cancelled and its patient notified, and unused time slots will be removed.');">
+        {% csrf_token %}
+        {% if blackout_form.doctor %}
+          <div class="form-group"><label for="{{ blackout_form.doctor.id_for_label }}">Doctor</label> {{ blackout_form.doctor }}</div>
+        {% endif %}
+        <div class="form-group"><label for="{{ blackout_form.start_date.id_for_label }}">From</label> {{ blackout_form.start_date }}</div>
+        <div class="form-group"><label for="{{ blackout_form.end_date.id_for_label }}">To (optional)</label> {{ blackout_form.end_date }}</div>
+        <div class="form-group"><label for="{{ blackout_form.reason.id_for_label }}">Reason</label> {{ blackout_form.reason }}</div>
+        <button type="submit" class="btn btn-danger">Block Out &amp; Cancel Appointments</button>
+      </form>
+      {% if blackouts %}
+        <table class="table table-condensed" style="margin-top: 15px;">
+          <thead><tr>{% if user.account.role == 30 %}<th>Doctor</th>{% endif %}<th>Blocked</th><th>Reason</th><th></th></tr></thead>
+          <tbody>
+            {% for blackout in blackouts %}
+              <tr>
+                {% if user.account.role == 30 %}<td>{{ blackout.doctor.profile }}</td>{% endif %}
+                <td>{{ blackout.start_date|date:"M d, Y" }}{% if blackout.end_date != blackout.start_date %} &ndash; {{ blackout.end_date|date:"M d, Y" }}{% endif %}</td>
+                <td>{{ blackout.reason|default:"-" }}</td>
+                <td>
+                  <form method="POST" action="/schedule/blackout/delete/" style="display:inline;" onsubmit="return confirm('Remove this block?');">
+                    {% csrf_token %}<input type="hidden" name="pk" value="{{ blackout.pk }}">
+                    <button type="submit" class="btn btn-default btn-xs">Remove block</button>
+                  </form>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+    </div>
+  </div>
+
   <table class="table table-hover table-striped table-bordered">
     <thead>
       <tr>

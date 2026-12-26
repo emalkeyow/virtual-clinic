@@ -41,6 +41,8 @@
                             <th>Status</th>
                             <th data-defaultsort='disabled'>Options</th>
                             <th>Type</th>
+                            <th>Queue</th>
+                            <th>Check-in</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -62,9 +64,35 @@
                                 <td>
                                     {% if appointment.status == "Active" %}
                                         <a class="btn btn-warning btn-sm" href="/appointment/update/?pk={{ appointment.pk }}" role="button">Update</a>
-                                        {% if not user.account.role == 0 %}
-                                            <button onclick="configureModal({{ appointment.pk }}, '{{ appointment.startTime }}', '{{ appointment.hospital.name|sanitizeJS }}')" type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#confirm-modal">Cancel</button>
+                                        {% if appointment.cutoff_locked %}
+                                            <button type="button" class="btn btn-default btn-sm" disabled>Reschedule</button>
+                                            <button type="button" class="btn btn-default btn-sm" disabled>Cancel</button>
+                                            <div class="text-muted small"><i class="fa fa-lock"></i> Starts in under {{ cutoff_hours }} hour{{ cutoff_hours|pluralize }}: please contact the clinic to change or cancel.</div>
+                                        {% else %}
+                                            {% if appointment.checkin_status == "Scheduled" %}
+                                                <a class="btn btn-info btn-sm" href="/appointment/reschedule/?pk={{ appointment.pk }}" role="button">Reschedule</a>
+                                            {% endif %}
+                                            {% if not user.account.role == 0 %}
+                                                <button onclick="configureModal({{ appointment.pk }}, '{{ appointment.startTime }}', '{{ appointment.hospital.name|sanitizeJS }}')" type="button" class="btn btn-danger btn-sm" data-toggle="modal" data-target="#confirm-modal">Cancel</button>
+                                            {% endif %}
                                         {% endif %}
+                                        {% if user.account.role == 20 or user.account.role == 30 %}
+                                            <form method="POST" action="/appointment/queue/" style="display:inline;">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="pk" value="{{ appointment.pk }}">
+                                                <input type="hidden" name="next" value="/appointment/list/">
+                                                {% if appointment.checkin_status == "Scheduled" %}
+                                                    <button type="submit" name="action" value="check_in" class="btn btn-primary btn-sm">Check In</button>
+                                                {% elif appointment.checkin_status == "Checked In" %}
+                                                    <button type="submit" name="action" value="start" class="btn btn-primary btn-sm">Start Consultation</button>
+                                                {% elif appointment.checkin_status == "In Consultation" %}
+                                                    <button type="submit" name="action" value="complete" class="btn btn-success btn-sm">Complete</button>
+                                                {% endif %}
+                                            </form>
+                                        {% endif %}
+                                        <a class="btn btn-default btn-sm" href="/appointment/{{ appointment.pk }}/slip/" target="_blank" role="button">Slip</a>
+                                    {% elif appointment.status == "Completed" %}
+                                        <a class="btn btn-default btn-sm" href="/appointment/{{ appointment.pk }}/slip/" target="_blank" role="button">Slip</a>
                                     {% elif appointment.status == "Cancelled" %}
                                         {% if user.account.role == 20 or user.account.role == 30 %}
                                             <a class="btn btn-warning btn-sm" href="/appointment/update/?pk={{ appointment.pk }}" role="button">Reopen</a>
@@ -72,6 +100,8 @@
                                     {% endif %}
                                 </td>
                                 <td>{{ appointment.appointment_type }}</td>
+                                <td>{{ appointment.queue_number|default:"-" }}</td>
+                                <td>{{ appointment.get_checkin_status_display }}</td>
                             </tr>
                         {% endfor %}
                     </tbody>

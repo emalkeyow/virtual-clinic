@@ -5,7 +5,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.utils import timezone
 
-from server.models import Account, Profile, Hospital, MedicalInfo, IND_STATES, Appointment, Speciality, APPOINTMENT_TYPE, Symptom, ScheduleSlot
+from server.models import Account, Profile, Hospital, MedicalInfo, IND_STATES, Appointment, Speciality, APPOINTMENT_TYPE, Symptom, ScheduleSlot, ScheduleBlackout
 
 
 
@@ -292,6 +292,115 @@ class AppointmentUpdateForm(BasicForm):
         appointment.hospital = self.cleaned_data['hospital']
         appointment.appointment_type = self.cleaned_data['appointment_type']
 
+WEEKDAY_CHOICES = ((0, "Mon"), (1, "Tue"), (2, "Wed"), (3, "Thu"), (4, "Fri"), (5, "Sat"), (6, "Sun"))
+DURATION_CHOICES = ((15, "15 minutes"), (20, "20 minutes"), (30, "30 minutes"), (60, "60 minutes"))
+MAX_SCHEDULE_RANGE_DAYS = 92     # at most about three months in one go
+
+
+class _DoctorOrSelfMixin(object):
+    """Admins pick the doctor; a doctor always acts for themselves (the doctor field is removed)."""
+
+    def _setup_doctor(self):
+        if self.account.role != Account.ACCOUNT_ADMIN:
+            del self.fields['doctor']
+
+    def target_doctor(self):
+        return self.cleaned_data['doctor'] if self.account.role == Account.ACCOUNT_ADMIN else self.account
+
+
+class RecurringSlotForm(_DoctorOrSelfMixin, BasicForm):
+    """Creates many slots at once: a date range, the weekdays, a daily time window and a slot length."""
+    doctor = forms.ModelChoiceField(
+        queryset=Account.objects.filter(role=Account.ACCOUNT_DOCTOR, archive=False), required=True)
+    setup_field(doctor)
+
+    start_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                                 input_formats=['%Y-%m-%d'])
+    setup_field(start_date)
+
+    end_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                               input_formats=['%Y-%m-%d'])
+    setup_field(end_date)
+
+    weekdays = forms.MultipleChoiceField(choices=WEEKDAY_CHOICES, widget=forms.CheckboxSelectMultiple,
+                                         error_messages={'required': 'Choose at least one day of the week'})
+
+    start_time = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                                 input_formats=['%H:%M', '%H:%M:%S'])
+    setup_field(start_time)
+
+    end_time = forms.TimeField(widget=forms.TimeInput(attrs={'type': 'time'}, format='%H:%M'),
+                               input_formats=['%H:%M', '%H:%M:%S'])
+    setup_field(end_time)
+
+    duration = forms.TypedChoiceField(choices=DURATION_CHOICES, coerce=int, label="Slot length")
+    setup_field(duration)
+
+    def __init__(self, *args, **kwargs):
+        self.account = kwargs.pop('account')
+        super(RecurringSlotForm, self).__init__(*args, **kwargs)
+        self._setup_doctor()
+
+    def clean(self):
+        cleaned_data = super(RecurringSlotForm, self).clean()
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
+        start = cleaned_data.get('start_time')
+        end = cleaned_data.get('end_time')
+        duration = cleaned_data.get('duration')
+        if start_date and end_date:
+            if end_date < start_date:
+                self.add_error('end_date', 'The end date must not be before the start date')
+            elif (end_date - start_date).days > MAX_SCHEDULE_RANGE_DAYS:
+                self.add_error('end_date', 'Please create at most {0} days at a time'.format(MAX_SCHEDULE_RANGE_DAYS))
+            elif end_date < timezone.localdate():
+                self.add_error('end_date', 'These dates have already passed')
+        if start and end:
+            if end <= start:
+                self.add_error('end_time', 'The end time must come after the start time')
+            elif duration and (datetime.combine(date.today(), end) - datetime.combine(date.today(), start)).seconds // 60 < duration:
+                self.add_error('duration', 'The time window is shorter than one slot')
+        return cleaned_data
+
+
+class BlackoutForm(_DoctorOrSelfMixin, BasicForm):
+    """Blocks a doctor out for one day or a date range (day off, emergency closure)."""
+    doctor = forms.ModelChoiceField(
+        queryset=Account.objects.filter(role=Account.ACCOUNT_DOCTOR, archive=False), required=True)
+    setup_field(doctor)
+
+    start_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                                 input_formats=['%Y-%m-%d'], label="From")
+    setup_field(start_date)
+
+    end_date = forms.DateField(widget=forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                               input_formats=['%Y-%m-%d'], required=False, label="To (optional)")
+    setup_field(end_date)
+
+    reason = forms.CharField(max_length=100, required=False)
+    setup_field(reason, 'Reason shown to patients (optional)')
+
+    def __init__(self, *args, **kwargs):
+        self.account = kwargs.pop('account')
+        super(BlackoutForm, self).__init__(*args, **kwargs)
+        self._setup_doctor()
+
+    def clean(self):
+        cleaned_data = super(BlackoutForm, self).clean()
+        start_date = cleaned_data.get('start_date')
+        if not start_date:
+            return cleaned_data
+        end_date = cleaned_data.get('end_date') or start_date
+        cleaned_data['end_date'] = end_date
+        if end_date < start_date:
+            self.add_error('end_date', 'The end date must not be before the start date')
+        elif end_date < timezone.localdate():
+            self.add_error('start_date', 'These dates have already passed')
+        elif (end_date - start_date).days > MAX_SCHEDULE_RANGE_DAYS:
+            self.add_error('end_date', 'Please block at most {0} days at a time'.format(MAX_SCHEDULE_RANGE_DAYS))
+        return cleaned_data
+
+
 class SpecialityForm(BasicForm):
     name = forms.CharField(label='Name of speciality',max_length=50)
     setup_field(name, 'Enter speciality name here')
@@ -459,6 +568,8 @@ class ScheduleSlotForm(BasicForm):
                                                 start_time__lt=end, end_time__gt=start)
             if clash.exists():
                 self.add_error('start_time', 'This overlaps another time slot of the same doctor on that day')
+            if ScheduleBlackout.objects.filter(doctor=doctor, start_date__lte=slot_date, end_date__gte=slot_date).exists():
+                self.add_error('date', 'This doctor is blocked out (unavailable) on that day')
         return cleaned_data
 
     def save(self):

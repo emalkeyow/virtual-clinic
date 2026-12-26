@@ -1,0 +1,51 @@
+{# "Now Serving / Up Next" card body. Rendered on the dashboard and refreshed by /appointment/queue/card/ #}
+{% if queue_ctx.role == "doctor" %}
+    {% with q=queue_ctx.queue %}
+        <div class="row text-center">
+            <div class="col-xs-6">
+                <div class="text-muted">Now serving</div>
+                <div style="font-size: 2.2em; font-weight: bold; color: #084000;">
+                    {% if q.now_serving %}{{ q.now_serving.queue_number|default:"-" }}{% else %}&mdash;{% endif %}
+                </div>
+                {% if q.now_serving %}<div>{{ q.now_serving.patient.profile }}</div>{% endif %}
+            </div>
+            <div class="col-xs-6">
+                <div class="text-muted">Up next</div>
+                <div style="font-size: 2.2em; font-weight: bold; color: #F09217;">
+                    {% if q.up_next %}{{ q.up_next.queue_number|default:"-" }}{% else %}&mdash;{% endif %}
+                </div>
+                {% if q.up_next %}<div>{{ q.up_next.patient.profile }} ({{ q.up_next.get_checkin_status_display }})</div>{% endif %}
+            </div>
+        </div>
+        <p class="text-muted" style="margin: 10px 0 0 0;">
+            Today: {{ q.total_today }} appointment{{ q.total_today|pluralize }} &middot;
+            {{ q.waiting_count }} waiting &middot; {{ q.remaining_count }} still to be seen.
+        </p>
+    {% endwith %}
+{% elif queue_ctx.role == "patient" %}
+    {% for row in queue_ctx.rows %}
+        <div class="row text-center" style="margin-bottom: 10px;">
+            <div class="col-xs-4">
+                <div class="text-muted">Your number</div>
+                <div style="font-size: 2.2em; font-weight: bold; color: #084000;">{{ row.appointment.queue_number|default:"-" }}</div>
+            </div>
+            <div class="col-xs-4">
+                <div class="text-muted">Now serving</div>
+                <div style="font-size: 2.2em; font-weight: bold; color: #F09217;">
+                    {% if row.now_serving %}{{ row.now_serving.queue_number|default:"-" }}{% else %}&mdash;{% endif %}
+                </div>
+            </div>
+            <div class="col-xs-4">
+                <div class="text-muted">Ahead of you</div>
+                <div style="font-size: 2.2em; font-weight: bold;">{{ row.ahead }}</div>
+            </div>
+        </div>
+        <p class="text-muted" style="margin: 0 0 10px 0;">
+            {{ row.appointment.doctor }} at {{ row.appointment.startTime|time:"h:i A" }} &middot;
+            Status: <strong>{{ row.appointment.get_checkin_status_display }}</strong>
+            &middot; <a href="/appointment/{{ row.appointment.pk }}/slip/" target="_blank">Print slip</a>
+        </p>
+    {% empty %}
+        <p class="text-muted" style="margin: 0;">You have no appointments today.</p>
+    {% endfor %}
+{% endif %}

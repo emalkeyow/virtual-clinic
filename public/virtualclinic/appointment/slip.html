@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Appointment Slip {{ appointment.reference_code }}</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; color: #111; background: #f3f4f6; margin: 0; padding: 20px; }
+        .slip { max-width: 560px; margin: 0 auto; background: #fff; border: 2px solid #084000; border-radius: 6px; padding: 24px; position: relative; }
+        .clinic { text-align: center; border-bottom: 2px solid #084000; padding-bottom: 10px; margin-bottom: 16px; }
+        .clinic h1 { margin: 0; font-size: 22px; color: #084000; }
+        .clinic div { color: #555; font-size: 13px; }
+        .token { text-align: center; margin: 12px 0 18px; }
+        .token .label { font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: #555; }
+        .token .number { font-size: 56px; font-weight: bold; color: #084000; line-height: 1.1; }
+        table { width: 100%; border-collapse: collapse; }
+        td { padding: 7px 4px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
+        td.k { width: 38%; color: #555; }
+        .instructions { margin-top: 16px; font-size: 13px; }
+        .instructions ul { margin: 6px 0 0 18px; padding: 0; }
+        .banner { text-align: center; font-weight: bold; padding: 6px; margin-bottom: 12px; border-radius: 4px; }
+        .banner.cancelled { background: #fee2e2; color: #991b1b; }
+        .banner.completed { background: #e5e7eb; color: #374151; }
+        .actions { text-align: center; margin: 18px 0 0; }
+        button, a.back { padding: 9px 18px; font-size: 14px; border-radius: 4px; border: 1px solid #084000; background: #084000; color: #fff; cursor: pointer; text-decoration: none; display: inline-block; }
+        a.back { background: #fff; color: #084000; margin-left: 8px; }
+        @media print {
+            body { background: #fff; padding: 0; }
+            .slip { border: 2px solid #000; border-radius: 0; max-width: none; }
+            .actions { display: none; }
+            @page { margin: 12mm; }
+        }
+    </style>
+</head>
+<body>
+    <div class="slip">
+        <div class="clinic">
+            <h1>Clinic Appointment System</h1>
+            <div>Appointment Slip</div>
+        </div>
+
+        {% if appointment.status == "Cancelled" %}<div class="banner cancelled">CANCELLED &ndash; not valid for entry</div>{% endif %}
+        {% if appointment.status == "Completed" %}<div class="banner completed">COMPLETED</div>{% endif %}
+
+        <div class="token">
+            <div class="label">Daily queue number</div>
+            <div class="number">{{ appointment.queue_number|default:"-" }}</div>
+        </div>
+
+        <table>
+            <tr><td class="k">Reference code</td><td><strong>{{ appointment.reference_code }}</strong></td></tr>
+            <tr><td class="k">Patient</td><td>{{ appointment.patient }}</td></tr>
+            <tr><td class="k">Doctor</td><td>{{ appointment.doctor }}</td></tr>
+            <tr><td class="k">Speciality</td><td>{{ speciality|default:"General" }}</td></tr>
+            <tr><td class="k">Date</td><td>{{ start|date:"l, F d, Y" }}</td></tr>
+            <tr><td class="k">Time</td><td>{{ start|time:"h:i A" }} &ndash; {{ appointment.endTime|time:"h:i A" }}</td></tr>
+            <tr><td class="k">Location</td><td>{{ appointment.hospital.name }}</td></tr>
+            <tr><td class="k">Type</td><td>{{ appointment.appointment_type }}</td></tr>
+            <tr><td class="k">Check-in status</td><td>{{ appointment.get_checkin_status_display }}</td></tr>
+        </table>
+
+        <div class="instructions">
+            <strong>Check-in instructions</strong>
+            <ul>
+                <li>Arrive about 10 minutes before your appointment time and show this slip at reception.</li>
+                <li>Reception will check you in; please wait until your queue number is called.</li>
+                <li>Bring a photo ID and any previous medical records.</li>
+                <li>To cancel or reschedule, do it at least {{ cutoff_hours }} hour{{ cutoff_hours|pluralize }} before your appointment.</li>
+            </ul>
+        </div>
+
+        <div class="actions">
+            <button type="button" onclick="window.print()">Print slip</button>
+            <a class="back" href="/appointment/list/">Back</a>
+        </div>
+    </div>
+</body>
+</html>
