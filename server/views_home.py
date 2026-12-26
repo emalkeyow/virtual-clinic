@@ -8,7 +8,7 @@ from server.forms import LoginForm, AccountRegisterForm, AppointmentForm, WalkIn
 from server.models import Account, Action, Appointment, ScheduleSlot
 from server import views
 from server import logger
-from server.booking import book_appointment, BookingError
+from server.booking import book_appointment, cutoff_hours, BookingError
 from server.views_schedule import managed_slots, upcoming_blackouts
 from django.db.models import Q
 
@@ -215,6 +215,14 @@ def appointment_create_view(request):
     else:
         form = fresh_form()
 
+    from django.utils import timezone
+    upcoming = Appointment.objects.filter(status="Active", startTime__gte=timezone.now())
+    if account.role == Account.ACCOUNT_PATIENT:
+        upcoming = upcoming.filter(patient=account)
+    elif account.role == Account.ACCOUNT_DOCTOR:
+        upcoming = upcoming.filter(doctor=account)
+    template_data['cutoff_hours'] = cutoff_hours()
+    template_data['upcoming'] = list(upcoming.select_related('doctor', 'patient').order_by('startTime')[:5])
     template_data['form'] = form
     template_data['available_slots'] = ScheduleSlot.objects.filter(is_booked=False).select_related('doctor__profile').order_by('date', 'start_time')
     if is_staff:

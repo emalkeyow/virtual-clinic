@@ -98,7 +98,36 @@
         cursor: pointer !important;
     }
 </style>
-    <p class="lead">Navigate through the VirtualClinic system using the bar on the left-hand side of the browser.</p>
+    {% if dash %}
+    <style>
+        .dash-row { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 15px 20px; }
+        .dash-stat { flex: 1 1 180px; display: flex; align-items: center; gap: 14px; background: #fff; border-radius: 10px;
+                     padding: 16px 18px; border: 1px solid #e3e8df; border-left: 5px solid #F09217; box-shadow: 0 2px 6px rgba(8,64,0,.07); }
+        .dash-stat .ico { width: 46px; height: 46px; border-radius: 50%; background: #084000; color: #F5C542; display: flex;
+                          align-items: center; justify-content: center; font-size: 20px; }
+        .dash-stat .val { font-size: 24px; font-weight: 700; color: #084000; line-height: 1.1; }
+        .dash-stat .lab { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: #6b7a66; }
+        .dash-stat .sub { font-size: 12px; color: #6b7a66; }
+        .dash-action { flex: 1 1 150px; text-align: center; padding: 18px 10px; border-radius: 10px; background: linear-gradient(135deg, #084000, #0f5a05);
+                       color: #fff !important; text-decoration: none !important; font-weight: 600; transition: all .2s; box-shadow: 0 2px 6px rgba(8,64,0,.25); }
+        .dash-action i { display: block; font-size: 26px; color: #F5C542; margin-bottom: 6px; }
+        .dash-action:hover { background: linear-gradient(135deg, #F09217, #F5C542); color: #1b2a00 !important; transform: translateY(-2px); }
+        .dash-action:hover i { color: #084000; }
+    </style>
+    <div class="dash-row">
+        {% for s in dash.stats %}
+            <div class="dash-stat">
+                <div class="ico"><i class="fa {{ s.icon }}"></i></div>
+                <div><div class="val">{{ s.value }}</div><div class="lab">{{ s.label }}</div>{% if s.small %}<div class="sub">{{ s.small }}</div>{% endif %}</div>
+            </div>
+        {% endfor %}
+    </div>
+    <div class="dash-row">
+        {% for url, icon, label in dash.actions %}
+            <a class="dash-action" href="{{ url }}"><i class="fa {{ icon }}"></i>{{ label }}</a>
+        {% endfor %}
+    </div>
+    {% endif %}
     {% if queue_ctx %}
         <div class="col-md-12">
             <div class="panel panel-primary">

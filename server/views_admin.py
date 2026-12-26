@@ -523,7 +523,7 @@ def generate_hospital_csv():
     response = HttpResponse(content_type='text/csv')
     response['Content-Disposition'] = 'attachment; filename="hospitals.csv"'
     write = writer(response,delimiter=',', quotechar='"',quoting=QUOTE_MINIMAL)
-    write.writerow(['Name','Address','City','State','Zip','Phone'])
+    write.writerow(['Name','Address','City','Region','Zip','Phone'])
     for h in Hospital.objects.all():
         write.writerow([h.name,h.location.address,h.location.city,h.location.state,h.location.zip,h.phone])
     return response

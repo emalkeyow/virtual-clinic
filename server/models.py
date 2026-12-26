@@ -38,7 +38,7 @@ class Symptom(models.Model):
 class Location(models.Model):
     city = models.CharField(max_length=50)
     zip = models.CharField(max_length=50)
-    state = models.CharField(max_length=50)
+    state = models.CharField('Region', max_length=50)
     country = models.CharField(max_length=50, default="India")
     address = models.CharField(max_length=50)
 
@@ -51,7 +51,7 @@ class Location(models.Model):
 
 class Hospital(models.Model):
     name = models.CharField(max_length=50)
-    phone = models.CharField(max_length=10)
+    phone = models.CharField(max_length=12)
     location = models.OneToOneField(Location,on_delete = models.CASCADE )
 
     def __str__(self):
@@ -82,7 +82,7 @@ class Profile(models.Model):
     lastname = models.CharField(blank=True, max_length=50)
     sex = models.CharField(blank=True, max_length=1, choices=GENDER)
     birthday = models.DateField(default=date(1000, 1, 1))
-    phone = models.CharField(blank=True, max_length=10)
+    phone = models.CharField(blank=True, max_length=12)
     allergies = models.CharField(blank=True, max_length=250)
     created = models.DateTimeField(auto_now_add=True)
     prefHospital = models.ForeignKey(Hospital, null=True, related_name="profile_prefhospital", on_delete = models.CASCADE)

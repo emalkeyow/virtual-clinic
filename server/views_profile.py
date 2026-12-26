@@ -10,6 +10,58 @@ from server import logger
 from server import queueing
 
 
+def dashboard_summary(account):
+    """Stat tiles and quick-action shortcuts shown at the top of the dashboard (role specific)."""
+    from datetime import timedelta
+    from server.models import Appointment, ScheduleSlot
+    now = timezone.now()
+    today = timezone.localdate()
+    day_start, day_end = queueing.day_bounds(today)
+    active = Appointment.objects.filter(status="Active")
+    if account.role == Account.ACCOUNT_PATIENT:
+        mine = active.filter(patient=account)
+        nxt = mine.filter(startTime__gte=now).order_by('startTime').first()
+        stats = [
+            {'icon': 'fa-calendar-check-o', 'label': 'Upcoming', 'value': mine.filter(startTime__gte=now).count()},
+            {'icon': 'fa-clock-o', 'label': 'Next visit',
+             'value': timezone.localtime(nxt.startTime).strftime('%b %d, %H:%M') if nxt else '-',
+             'small': str(nxt.doctor) if nxt else 'Nothing booked'},
+            {'icon': 'fa-check-circle', 'label': 'Completed',
+             'value': Appointment.objects.filter(patient=account, status="Completed").count()},
+        ]
+        actions = [('/appointment/create/', 'fa-plus-circle', 'Book appointment'),
+                   ('/appointment/list/', 'fa-list', 'My appointments'),
+                   ('/appointment/calendar/', 'fa-calendar', 'Calendar'),
+                   ('/notifications/', 'fa-bell', 'Notifications')]
+    elif account.role == Account.ACCOUNT_DOCTOR:
+        mine = active.filter(doctor=account)
+        stats = [
+            {'icon': 'fa-stethoscope', 'label': 'Today', 'value': mine.filter(
+                startTime__gte=day_start, startTime__lt=day_end).count()},
+            {'icon': 'fa-calendar-check-o', 'label': 'Upcoming', 'value': mine.filter(startTime__gte=now).count()},
+            {'icon': 'fa-th', 'label': 'Open slots', 'value': ScheduleSlot.objects.filter(
+                doctor=account, is_booked=False, date__gte=today).count()},
+        ]
+        actions = [('/appointment/create/', 'fa-calendar-plus-o', 'Manage schedule'),
+                   ('/appointment/list/', 'fa-list', 'Appointments'),
+                   ('/appointment/calendar/', 'fa-calendar', 'Calendar'),
+                   ('/appointment/walkin/', 'fa-user-plus', 'Walk-in')]
+    else:
+        stats = [
+            {'icon': 'fa-users', 'label': 'Patients', 'value': Account.objects.filter(
+                role=Account.ACCOUNT_PATIENT, archive=False).count()},
+            {'icon': 'fa-user-md', 'label': 'Doctors', 'value': Account.objects.filter(
+                role=Account.ACCOUNT_DOCTOR, archive=False).count()},
+            {'icon': 'fa-calendar-check-o', 'label': 'Active bookings', 'value': active.filter(
+                startTime__gte=now).count()},
+        ]
+        actions = [('/appointment/walkin/', 'fa-user-plus', 'Walk-in'),
+                   ('/admin/users/', 'fa-users', 'Manage users'),
+                   ('/appointment/calendar/', 'fa-calendar', 'Calendar'),
+                   ('/admin/statistics/', 'fa-bar-chart', 'Statistics')]
+    return {'stats': stats, 'actions': actions, 'today': today}
+
+
 def profile_view(request):
     # Authentication check
     authentication_result = views.authentication_check(request)
@@ -27,6 +79,7 @@ def profile_view(request):
         template_data['total_appointments'] = Action.objects.filter(description__icontains="Appointment created").count()
         template_data['total_registered'] = Action.objects.filter(description__icontains="registered").count()
     template_data['queue_ctx'] = queueing.queue_context(request.user.account)   # Now Serving / Up Next card
+    template_data['dash'] = dashboard_summary(request.user.account)   # stat tiles + quick actions
     # Recent appointment notifications; showing them marks them as read
     unread = Notification.objects.filter(account=request.user.account, read=False)
     template_data['notifications'] = list(

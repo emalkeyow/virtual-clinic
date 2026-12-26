@@ -571,3 +571,25 @@ class TestSlip(ScheduleTestCase):
         text = open(os.path.join(settings.BASE_DIR, 'requirements.txt')).read().lower()
         for lib in ('xhtml2pdf', 'reportlab', 'pypdf2'):
             self.assertNotIn(lib, text)
+
+
+class TestRegionAndPhone(ScheduleTestCase):
+    def _hospital_data(self, **kw):
+        data = {'city': 'Manila', 'zip': '1000', 'state': 'NCR', 'address': '1 Rizal St',
+                'name': 'Clinic X', 'phone': '639171234567'}
+        data.update(kw)
+        return data
+
+    def test_hospital_form_labels_state_as_region(self):
+        from server.forms import HospitalForm
+        self.assertEqual(HospitalForm()['state'].label, 'Region')
+
+    def test_hospital_phone_accepts_12_digits_not_13(self):
+        from server.forms import HospitalForm
+        self.assertTrue(HospitalForm(self._hospital_data()).is_valid())
+        self.assertTrue(HospitalForm(self._hospital_data(phone='09171234567')).is_valid())
+        self.assertFalse(HospitalForm(self._hospital_data(phone='6391712345678')).is_valid())
+
+    def test_profile_phone_accepts_12_digits(self):
+        from server.forms import ProfileForm
+        self.assertEqual(ProfileForm().fields['phone'].max_length, 12)

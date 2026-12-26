@@ -22,15 +22,15 @@
     transition: all 0.2s ease-in-out;
   }
   .slot-btn:hover {
-    border-color: #2563eb;
-    background-color: #eff6ff;
+    border-color: #F09217;
+    background-color: #fff8e6;
   }
   .slot-btn.selected {
-    border-color: #059669;
-    background-color: #d1fae5;
-    color: #065f46;
+    border-color: #084000;
+    background-color: #e8f5e1;
+    color: #084000;
     font-weight: bold;
-    box-shadow: 0 0 0 2px #059669;
+    box-shadow: 0 0 0 2px #084000;
   }
 
   /* Schedule Slot Button Base Style */
@@ -45,20 +45,36 @@
 }
 
 .slot-btn:hover {
-    border-color: #3b82f6;
-    background-color: #f0f9ff;
+    border-color: #F09217;
+    background-color: #fff8e6;
 }
 
 /* Selected State matched to your JS class */
 .slot-btn.selected {
-    border-color: #2563eb;
-    background-color: #dbeafe;
-    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2);
+    border-color: #084000;
+    background-color: #e8f5e1;
+    box-shadow: 0 0 0 2px rgba(8, 64, 0, 0.25);
 }
+
+  .side-card { background: #fff; border: 1px solid #e3e8df; border-top: 4px solid #F09217; border-radius: 10px; padding: 18px 20px; margin-bottom: 18px; box-shadow: 0 2px 6px rgba(8,64,0,.06); }
+  .side-card h4 { margin: 0 0 12px; color: #084000; font-weight: 700; }
+  .steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+  .steps li { position: relative; padding: 0 0 12px 40px; font-size: 14px; color: #3d4d37; }
+  .steps li:before { counter-increment: step; content: counter(step); position: absolute; left: 0; top: -2px; width: 28px; height: 28px; border-radius: 50%;
+                     background: #084000; color: #F5C542; font-weight: 700; text-align: center; line-height: 28px; }
+  .up-item { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid #eef2ea; }
+  .up-item:last-child { border-bottom: 0; }
+  .up-date { flex: none; width: 52px; text-align: center; border-radius: 8px; background: #084000; color: #fff; padding: 6px 0; line-height: 1.1; }
+  .up-date b { display: block; font-size: 20px; color: #F5C542; }
+  .up-date span { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+  .up-meta { font-size: 14px; color: #3d4d37; }
+  .up-meta small { color: #6b7a66; }
+  .policy { background: #fff8e6; border-left: 4px solid #F5C542; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #5c4a00; }
 </style>
 
-<div class="container" style="max-width: 600px; margin: 40px auto;">
-  <h2>Create Appointment</h2>
+<div class="row" style="margin: 20px 0 0;">
+ <div class="col-md-7">
+  <h2 style="margin-top: 0;">Create Appointment</h2>
   <hr>
 
   <form method="POST" id="appointment-form">
@@ -130,6 +146,41 @@
       {{ form_button|default:"Create Appointment" }}
     </button>
   </form>
+ </div>
+
+ <div class="col-md-5">
+  <div class="side-card">
+    <h4><i class="fa fa-calendar-check-o"></i> {% if user.account.role == 30 %}Upcoming in the clinic{% elif user.account.role == 20 %}Your next appointments{% else %}Your upcoming appointments{% endif %}</h4>
+    {% if upcoming %}
+      {% for a in upcoming %}
+        <div class="up-item">
+          <div class="up-date"><b>{{ a.startTime|date:"d" }}</b><span>{{ a.startTime|date:"M" }}</span></div>
+          <div class="up-meta">
+            <strong>{{ a.startTime|time:"h:i A" }}</strong> &middot; {% if user.account.role == 20 %}{{ a.patient }}{% else %}{{ a.doctor }}{% endif %}
+            {% if user.account.role == 30 %}<br><small>Patient: {{ a.patient }}</small>{% endif %}
+            {% if a.queue_number %}<br><small>Queue {{ a.queue_number }}</small>{% endif %}
+          </div>
+        </div>
+      {% endfor %}
+      <p style="margin: 10px 0 0;"><a href="/appointment/list/" style="color: #084000; font-weight: 700;">View all appointments &rarr;</a></p>
+    {% else %}
+      <p class="text-muted" style="margin: 0;">Nothing booked yet. Your next appointment will show up here.</p>
+    {% endif %}
+  </div>
+
+  <div class="side-card">
+    <h4><i class="fa fa-list-ol"></i> How booking works</h4>
+    <ol class="steps">
+      <li>Describe the reason for the visit and pick a symptom and hospital.</li>
+      <li>Choose your doctor, then tap one of their free time slots.</li>
+      <li>Press <strong>Create Appointment</strong>. You get a queue number right away.</li>
+      <li>Print your slip from <em>Appointments</em> and show it at reception.</li>
+    </ol>
+    <div class="policy">
+      <i class="fa fa-clock-o"></i> You can cancel or reschedule online up to {{ cutoff_hours|default:2 }} hours before the start time.
+    </div>
+  </div>
+ </div>
 </div>
 
 {% if slot_form %}

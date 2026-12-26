@@ -1,9 +1,133 @@
-{% extends "base.html" %}
-{% load app_filters %}
-{% block title %}Registration{% endblock %}
-{% block brand_link %}{% endblock %}
-{% block nav_button %}<a href="/">Login</a>{% endblock %}
-{% block body_header %}Registration{% endblock %}
-{% block body %}
-    {% include "singleform.html" %}
-{% endblock %}
+{% load app_filters %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Clinic Appointments - Register</title>
+    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/font-awesome/4.3.0/css/font-awesome.min.css">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #1f2d1a; background: #f4f7f0; }
+        .auth { display: flex; min-height: 100vh; }
+
+        /* Left: brand panel */
+        .hero { flex: 1.1; position: relative; overflow: hidden; color: #fff; padding: 56px 64px; display: flex; flex-direction: column; justify-content: space-between;
+                background: radial-gradient(circle at 15% 10%, #1b7a0a 0, rgba(27,122,10,0) 45%), linear-gradient(150deg, #052a00 0%, #084000 55%, #0d5703 100%); }
+        .hero:before, .hero:after { content: ""; position: absolute; border-radius: 50%; background: rgba(245,197,66,.12); }
+        .hero:before { width: 420px; height: 420px; right: -140px; bottom: -120px; }
+        .hero:after { width: 220px; height: 220px; right: 120px; bottom: 160px; background: rgba(240,146,23,.12); }
+        .brand { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; letter-spacing: .3px; position: relative; z-index: 1; }
+        .brand .logo { width: 44px; height: 44px; border-radius: 12px; background: #F5C542; color: #084000; display: flex; align-items: center; justify-content: center; font-size: 22px; }
+        .hero h1 { font-size: 40px; line-height: 1.15; margin: 0 0 14px; font-weight: 700; position: relative; z-index: 1; }
+        .hero h1 span { color: #F5C542; }
+        .hero p.sub { font-size: 16px; opacity: .85; max-width: 440px; margin: 0 0 30px; position: relative; z-index: 1; }
+        .features { list-style: none; margin: 0; padding: 0; position: relative; z-index: 1; }
+        .features li { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; font-size: 15px; }
+        .features .ic { width: 38px; height: 38px; border-radius: 10px; background: rgba(245,197,66,.18); color: #F5C542; display: flex; align-items: center; justify-content: center; font-size: 17px; flex: none; }
+        .hero .foot { font-size: 12px; opacity: .6; position: relative; z-index: 1; }
+
+        /* Right: form */
+        .panel { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; }
+        .card { width: 100%; max-width: 400px; }
+        .card h2 { margin: 0 0 6px; font-size: 28px; color: #084000; }
+        .card .lead { margin: 0 0 24px; color: #6b7a66; }
+        .accent { width: 54px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #F09217, #F5C542); margin: 0 0 22px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin: 0 0 6px; color: #3d4d37; }
+        .field { position: relative; margin-bottom: 18px; }
+        .field .fa { position: absolute; left: 14px; top: 38px; color: #8a9a84; }
+        .field input { width: 100%; height: 46px; padding: 0 14px 0 40px; font-size: 15px; border: 1.5px solid #d5ddd0; border-radius: 10px; background: #fff; outline: none; transition: all .15s; }
+        .field input:focus { border-color: #F09217; box-shadow: 0 0 0 4px rgba(240,146,23,.18); }
+        .field.has-error input { border-color: #c0392b; }
+        .err { color: #c0392b; font-size: 12px; margin-top: 4px; }
+        .err ul { list-style: none; margin: 0; padding: 0; }
+        .btn-main { width: 100%; height: 48px; border: 0; border-radius: 10px; font-size: 16px; font-weight: 700; color: #fff; cursor: pointer; letter-spacing: .3px;
+                    background: linear-gradient(135deg, #084000, #0f5a05); box-shadow: 0 6px 16px rgba(8,64,0,.28); transition: all .2s; }
+        .btn-main:hover { background: linear-gradient(135deg, #F09217, #F5C542); color: #1b2a00; transform: translateY(-1px); }
+        .alt { text-align: center; margin-top: 22px; color: #6b7a66; font-size: 14px; }
+        .alt a { color: #084000; font-weight: 700; text-decoration: none; border-bottom: 2px solid #F5C542; }
+        .alt a:hover { color: #F09217; }
+        .alert { padding: 11px 14px; border-radius: 10px; margin-bottom: 18px; font-size: 14px; }
+        .alert.danger { background: #fdecea; color: #922b21; border: 1px solid #f5c6c0; }
+        .alert.success { background: #e8f5e1; color: #084000; border: 1px solid #F5C542; }
+        .about { text-align: center; margin-top: 28px; font-size: 12px; }
+        .about a { color: #8a9a84; text-decoration: none; }
+
+        .two { display: flex; gap: 12px; }
+        .two .field { flex: 1; min-width: 0; }
+        @media (max-width: 860px) {
+            .auth { flex-direction: column; }
+            .hero { padding: 32px 28px; flex: none; }
+            .hero h1 { font-size: 28px; }
+            .features, .hero .foot { display: none; }
+        }
+    </style>
+</head>
+<body>
+<div class="auth">
+    <section class="hero">
+        <div class="brand"><div class="logo"><i class="fa fa-plus-square"></i></div> Clinic Appointments</div>
+        <div>
+            <h1>Join the clinic.<br><span>Book visits</span> in seconds.</h1>
+            <p class="sub">Create a free patient account and manage all your appointments in one place.</p>
+            <ul class="features">
+                <li><span class="ic"><i class="fa fa-calendar-check-o"></i></span> Choose a time that suits you and reschedule in one click</li>
+                <li><span class="ic"><i class="fa fa-ticket"></i></span> Get a daily queue number and a printable slip</li>
+                <li><span class="ic"><i class="fa fa-bell"></i></span> Instant notifications if your schedule changes</li>
+            </ul>
+        </div>
+        <div class="foot">&copy; Clinic Appointment System</div>
+    </section>
+
+    <section class="panel">
+        <div class="card">
+            <h2>Create your account</h2>
+            <div class="accent"></div>
+            <p class="lead">It only takes a minute.</p>
+
+            {% if alert_success %}<div class="alert success">{{ alert_success }}</div>{% endif %}
+            {% if alert_danger %}<div class="alert danger">{{ alert_danger }}</div>{% endif %}
+
+            <form action="./" method="post" novalidate>
+                {% csrf_token %}
+                <div class="two">
+                    <div class="field{% if form.firstname.errors %} has-error{% endif %}">
+                        <label for="{{ form.firstname.id_for_label }}">First name</label>
+                        <i class="fa fa-user-o"></i>
+                        {{ form.firstname }}
+                        {% if form.firstname.errors %}<div class="err">{{ form.firstname.errors }}</div>{% endif %}
+                    </div>
+                    <div class="field{% if form.lastname.errors %} has-error{% endif %}">
+                        <label for="{{ form.lastname.id_for_label }}">Last name</label>
+                        <i class="fa fa-user-o"></i>
+                        {{ form.lastname }}
+                        {% if form.lastname.errors %}<div class="err">{{ form.lastname.errors }}</div>{% endif %}
+                    </div>
+                </div>
+                <div class="field{% if form.email.errors %} has-error{% endif %}">
+                    <label for="{{ form.email.id_for_label }}">Email</label>
+                    <i class="fa fa-envelope-o"></i>
+                    {{ form.email }}
+                    {% if form.email.errors %}<div class="err">{{ form.email.errors }}</div>{% endif %}
+                </div>
+                <div class="field{% if form.password_first.errors %} has-error{% endif %}">
+                    <label for="{{ form.password_first.id_for_label }}">Password</label>
+                    <i class="fa fa-lock"></i>
+                    {{ form.password_first }}
+                    {% if form.password_first.errors %}<div class="err">{{ form.password_first.errors }}</div>{% endif %}
+                </div>
+                <div class="field{% if form.password_second.errors %} has-error{% endif %}">
+                    <label for="{{ form.password_second.id_for_label }}">Confirm password</label>
+                    <i class="fa fa-lock"></i>
+                    {{ form.password_second }}
+                    {% if form.password_second.errors %}<div class="err">{{ form.password_second.errors }}</div>{% endif %}
+                </div>
+                {% if form.non_field_errors %}<div class="err" style="margin-bottom:12px">{{ form.non_field_errors }}</div>{% endif %}
+                <button class="btn-main" type="submit">Register</button>
+            </form>
+
+            <p class="alt">Already have an account? <a href="/">Sign in</a></p>
+        </div>
+    </section>
+</div>
+</body>
+</html>
